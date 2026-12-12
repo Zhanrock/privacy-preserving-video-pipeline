@@ -1,0 +1,150 @@
+# Runs the TextGrad vs random-search experiment in experiments/plan.json.
+# Triggered by pushing a branch named run/<anything> (or by hand from the
+# Actions tab). Results, logs and a status.md are committed back to that same
+# branch under results/<date>_run<N>/, so they can be read with plain git.
+# Needs the repo secret ANTHROPIC_API_KEY for the TextGrad jobs.
+name: Experiments
+
+on:
+  push:
+    branches: ["run/**"]
+    paths-ignore: ["results/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: experiments-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CACHE_KEY: exp-data-v1
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/requirements.txt
+      - run: pip install -q -r experiments/requirements.txt 2>&1 | tail -5
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          key: ${{ env.CACHE_KEY }}
+          path: |
+            data/test_images
+            data/reid_gallery
+            models
+            ~/.insightface/models
+      - name: Fetch data and models
+        run: |
+          mkdir -p logs
+          bash scripts/fetch_data.sh 2>&1 | tee logs/prepare.log
+      - name: Smoke test (no LLM)
+        run: |
+          python scripts/textgrad_pipeline_v2.py --test-grounding --sample-size 5 \
+            --reid-gallery data/reid_gallery 2>&1 | tail -40 | tee -a logs/prepare.log
+      - id: plan
+        run: |
+          python - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          p = json.load(open("experiments/plan.json"))
+          inc = [{"method": m, "scale": s, "rep": r}
+                 for s in p["scales"] for m in p["methods"] for r in range(p["repeats"])]
+          print("matrix=" + json.dumps({"include": inc}))
+          EOF
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: log-prepare, path: logs/ }
+
+  run:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      TAG: ${{ matrix.method }}_x${{ matrix.scale }}_r${{ matrix.rep }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/requirements.txt
+      - run: pip install -q -r experiments/requirements.txt 2>&1 | tail -5
+      - uses: actions/cache/restore@v4
+        with:
+          key: ${{ env.CACHE_KEY }}
+          path: |
+            data/test_images
+            data/reid_gallery
+            models
+            ~/.insightface/models
+      - name: Run
+        run: |
+          mkdir -p out
+          bash scripts/fetch_data.sh > out/$TAG.fetch.log 2>&1
+          read EVALS SAMPLE TEMP < <(python -c "import json;p=json.load(open('experiments/plan.json'));print(p['evals'],p['sample_size'],p['temperature'])")
+          if [ "${{ matrix.method }}" = textgrad ]; then
+            if [ -z "$ANTHROPIC_API_KEY" ]; then
+              echo "ANTHROPIC_API_KEY secret is not set" | tee out/$TAG.log; exit 1
+            fi
+            python scripts/textgrad_pipeline_v2.py --optimize --iterations $EVALS --sample-size $SAMPLE \
+              --reid-gallery data/reid_gallery --reid-scale ${{ matrix.scale }} --temperature $TEMP \
+              --out out/$TAG.json > out/$TAG.log 2>&1
+          else
+            python scripts/random_search_baseline.py --reid-gallery data/reid_gallery \
+              --reid-scale ${{ matrix.scale }} --evals $EVALS --seed ${{ matrix.rep }} \
+              --sample-size $SAMPLE --out out/$TAG.json > out/$TAG.log 2>&1
+          fi
+          test -f out/$TAG.json
+      - if: always()
+        run: tail -c 20000 out/$TAG.log > out/$TAG.log.tail 2>/dev/null; mv out/$TAG.log.tail out/$TAG.log || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "out-${{ env.TAG }}", path: out/ }
+
+  collect:
+    needs: [prepare, run]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q numpy matplotlib
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - name: Gather and summarize
+        run: |
+          D=results/$(date -u +%Y-%m-%d)_run${{ github.run_number }}
+          mkdir -p $D/logs
+          find artifacts -name '*.json' -exec cp {} $D/ \;
+          find artifacts -name '*.log' -exec cp {} $D/logs/ \;
+          python scripts/summarize_search.py --dir $D || echo "summary failed" > $D/summary.md
+          {
+            echo "# Run ${{ github.run_number }} ($(date -u +%Y-%m-%dT%H:%MZ))"
+            echo "commit ${{ github.sha }}"
+            echo "prepare: ${{ needs.prepare.result }}"
+            echo "run: ${{ needs.run.result }}"
+            echo "result files: $(ls $D/*.json 2>/dev/null | wc -l)"
+            cp experiments/plan.json $D/plan.json
+          } > $D/status.md
+          echo "D=$D" >> "$GITHUB_ENV"
+      - name: Commit results
+        run: |
+          git config user.name "Zhanrock"
+          git config user.email "192292098+Zhanrock@users.noreply.github.com"
+          git add results
+          git commit -q -m "Experiment results: run ${{ github.run_number }}"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
