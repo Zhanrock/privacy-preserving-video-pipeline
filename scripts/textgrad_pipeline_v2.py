@@ -642,7 +642,7 @@ def _seed_real_audit_entries(audit_log: "AuditLog", results: dict, sample, n: in
 # API spend tracking (Claude Haiku 4.5 list price, USD per million tokens) and a
 # hard per-job cap, so a run can never drain the account: PRIVGRAD_MAX_USD.
 PRICE_IN, PRICE_OUT = 1.0, 5.0
-MAX_USD = float(os.environ.get("PRIVGRAD_MAX_USD", "0.25"))
+MAX_USD = float(os.environ.get("PRIVGRAD_MAX_USD", "0.40"))
 USAGE = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "usd": 0.0}
 
 

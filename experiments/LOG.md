@@ -17,3 +17,4 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
 ## 2026-12-12-b — compact TextGrad (5 knobs, P×U objective, full score history) vs random
 - Same settings as run a. Result: pending.
 - Added 2026-12-12: per-job API cap (PRIVGRAD_MAX_USD, default $0.25) and api_usage in every TextGrad result; total budget in experiments/budget.json ($4, account had ~$5).
+- 2026-12-12 22:47: balance $12.22 after a $10 top-up, so run a cost ~$2.78 (~$0.46 per original TextGrad job). Budget raised to $14 total (keeps ~$1 margin); per-job cap raised to $0.40 so a job is not cut off mid-run.
