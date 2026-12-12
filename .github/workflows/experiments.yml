@@ -1,31 +1,84 @@
-# Runs the TextGrad vs random-search experiment in experiments/plan.json.
-# Triggered by pushing a branch named run/<anything> (or by hand from the
-# Actions tab). Results, logs and a status.md are committed back to that same
-# branch under results/<date>_run<N>/, so they can be read with plain git.
+# Experiment runner. Lives on main; the code it runs lives on the request branch.
+#
+# To request a run: push a branch named run/<anything> whose tree has
+# experiments/plan.json with a unique "id". Every 30 minutes (or on manual
+# dispatch) the check job picks the oldest run/* branch whose id has no
+# results/<id>/started.txt yet, claims it, runs plan.json's matrix
+# (TextGrad vs random search) and commits results, logs and status.md to
+# results/<id>/ on that branch. Pushes from automation don't start workflows,
+# which is why this polls instead of using a push trigger.
 # Needs the repo secret ANTHROPIC_API_KEY for the TextGrad jobs.
 name: Experiments
 
 on:
-  push:
-    branches: ["run/**"]
-    paths-ignore: ["results/**"]
+  schedule:
+    - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      branch:
+        description: "run/* branch to run (blank = oldest pending)"
+        required: false
 
 concurrency:
-  group: experiments-${{ github.ref }}
+  group: experiments
   cancel-in-progress: false
 
 env:
   CACHE_KEY: exp-data-v1
 
 jobs:
-  prepare:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    permissions:
+      contents: write
     outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
+      branch: ${{ steps.pick.outputs.branch }}
+      id: ${{ steps.pick.outputs.id }}
+      matrix: ${{ steps.pick.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: pick
+        env:
+          WANT: ${{ github.event.inputs.branch }}
+        run: |
+          git fetch -q origin '+refs/heads/run/*:refs/remotes/origin/run/*' || true
+          pick=""
+          for b in $(git for-each-ref --sort=committerdate --format='%(refname:lstrip=3)' refs/remotes/origin/run/); do
+            [ -n "$WANT" ] && [ "$b" != "$WANT" ] && continue
+            id=$(git show "origin/$b:experiments/plan.json" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))" || true)
+            [ -z "$id" ] && continue
+            git cat-file -e "origin/$b:results/$id/started.txt" 2>/dev/null && continue
+            pick=$b; break
+          done
+          echo "picked: ${pick:-none}"
+          [ -z "$pick" ] && exit 0
+          git show "origin/$pick:experiments/plan.json" > /tmp/plan.json
+          id=$(python3 -c "import json;print(json.load(open('/tmp/plan.json'))['id'])")
+          git checkout -q -B "$pick" "origin/$pick"
+          mkdir -p "results/$id"
+          date -u +%Y-%m-%dT%H:%MZ > "results/$id/started.txt"
+          git config user.name "Zhanrock"
+          git config user.email "192292098+Zhanrock@users.noreply.github.com"
+          git add results && git commit -q -m "Start experiment $id" && git push -q origin "$pick"
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          p = json.load(open("/tmp/plan.json"))
+          inc = [{"method": m, "scale": s, "rep": r}
+                 for s in p["scales"] for m in p["methods"] for r in range(p["repeats"])]
+          print("matrix=" + json.dumps({"include": inc}))
+          EOF
+          echo "branch=$pick" >> "$GITHUB_OUTPUT"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  prepare:
+    needs: check
+    if: needs.check.outputs.branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.branch }}" }
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -33,7 +86,6 @@ jobs:
           cache-dependency-path: experiments/requirements.txt
       - run: pip install -q -r experiments/requirements.txt 2>&1 | tail -5
       - uses: actions/cache@v4
-        id: cache
         with:
           key: ${{ env.CACHE_KEY }}
           path: |
@@ -47,33 +99,26 @@ jobs:
           bash scripts/fetch_data.sh 2>&1 | tee logs/prepare.log
       - name: Smoke test (no LLM)
         run: |
+          set -o pipefail
           python scripts/textgrad_pipeline_v2.py --test-grounding --sample-size 5 \
-            --reid-gallery data/reid_gallery 2>&1 | tail -40 | tee -a logs/prepare.log
-      - id: plan
-        run: |
-          python - <<'EOF' >> "$GITHUB_OUTPUT"
-          import json
-          p = json.load(open("experiments/plan.json"))
-          inc = [{"method": m, "scale": s, "rep": r}
-                 for s in p["scales"] for m in p["methods"] for r in range(p["repeats"])]
-          print("matrix=" + json.dumps({"include": inc}))
-          EOF
+            --reid-gallery data/reid_gallery 2>&1 | tail -60 | tee -a logs/prepare.log
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: log-prepare, path: logs/ }
 
   run:
-    needs: prepare
+    needs: [check, prepare]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.check.outputs.matrix) }}
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       TAG: ${{ matrix.method }}_x${{ matrix.scale }}_r${{ matrix.rep }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.branch }}" }
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -107,19 +152,20 @@ jobs:
           fi
           test -f out/$TAG.json
       - if: always()
-        run: tail -c 20000 out/$TAG.log > out/$TAG.log.tail 2>/dev/null; mv out/$TAG.log.tail out/$TAG.log || true
+        run: tail -c 20000 out/$TAG.log > /tmp/t 2>/dev/null && mv /tmp/t out/$TAG.log || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "out-${{ env.TAG }}", path: out/ }
 
   collect:
-    needs: [prepare, run]
-    if: always()
+    needs: [check, prepare, run]
+    if: always() && needs.check.outputs.branch != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ needs.check.outputs.branch }}" }
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -q numpy matplotlib
@@ -127,24 +173,24 @@ jobs:
         with: { path: artifacts }
       - name: Gather and summarize
         run: |
-          D=results/$(date -u +%Y-%m-%d)_run${{ github.run_number }}
+          D=results/${{ needs.check.outputs.id }}
           mkdir -p $D/logs
           find artifacts -name '*.json' -exec cp {} $D/ \;
           find artifacts -name '*.log' -exec cp {} $D/logs/ \;
           python scripts/summarize_search.py --dir $D || echo "summary failed" > $D/summary.md
+          cp experiments/plan.json $D/plan.json
           {
-            echo "# Run ${{ github.run_number }} ($(date -u +%Y-%m-%dT%H:%MZ))"
-            echo "commit ${{ github.sha }}"
+            echo "# Experiment ${{ needs.check.outputs.id }}"
+            echo "finished: $(date -u +%Y-%m-%dT%H:%MZ)"
+            echo "workflow run: ${{ github.run_id }}"
             echo "prepare: ${{ needs.prepare.result }}"
             echo "run: ${{ needs.run.result }}"
-            echo "result files: $(ls $D/*.json 2>/dev/null | wc -l)"
-            cp experiments/plan.json $D/plan.json
+            echo "result files: $(ls $D/*.json | grep -v plan.json | wc -l)"
           } > $D/status.md
-          echo "D=$D" >> "$GITHUB_ENV"
       - name: Commit results
         run: |
           git config user.name "Zhanrock"
           git config user.email "192292098+Zhanrock@users.noreply.github.com"
           git add results
-          git commit -q -m "Experiment results: run ${{ github.run_number }}"
+          git commit -q -m "Experiment results: ${{ needs.check.outputs.id }}"
           for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
