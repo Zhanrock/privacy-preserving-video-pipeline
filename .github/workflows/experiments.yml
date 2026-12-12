@@ -11,6 +11,8 @@
 name: Experiments
 
 on:
+  push:
+    branches: ["run/**"]
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
@@ -40,7 +42,7 @@ jobs:
         with: { fetch-depth: 0 }
       - id: pick
         env:
-          WANT: ${{ github.event.inputs.branch }}
+          WANT: ${{ github.event_name == 'push' && github.ref_name || github.event.inputs.branch }}
         run: |
           git fetch -q origin '+refs/heads/run/*:refs/remotes/origin/run/*' || true
           pick=""
