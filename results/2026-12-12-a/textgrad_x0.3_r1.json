@@ -1,0 +1,554 @@
+{
+  "backend": "claude",
+  "iterations": [
+    {
+      "iteration": 1,
+      "duration_seconds": 97.38,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS:\n  - Detection model selection via upstream configuration only (no base weight modification)\n  - Privacy floor: >= 0.90 (non-negotiable)\n  - Utility floor: >= 0.75\n  - GDPR Art.30/17 compliance required in every frame entry\n  - Graceful degradation priority: [pri",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 4,
+        "plates_detected": 18,
+        "privacy_score": 0.12955510411376336,
+        "utility_score": 0.998,
+        "recall": 0.931,
+        "fnr": 0.069,
+        "latency_ms": 161.26,
+        "images_tested": 30,
+        "issues": [
+          "Re-identification attacker matches 86% of anonymized faces to the right person (gaussian_r35_p10; chance 1%); with 7% of faces missed by the detector, end-to-end re-ID is 87%"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 35.0,
+          "mode": "relative",
+          "padding": 10
+        },
+        "scale": 0.3,
+        "attack_acc": 0.8574999999999999,
+        "attack_std": 0.015329709716755914,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.13915693245302196,
+        "utility_detect": 0.998,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.866953
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.45,
+        "padding": 10,
+        "blur_kernel": 15,
+        "blur_method": "gaussian",
+        "blur_strength": 35.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 2,
+      "duration_seconds": 101.91,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS:\n  - Detection model selection via upstream configuration only (no base weight modification)\n  - Privacy floor: >= 0.90 (non-negotiable; enforced via hard gates)\n  - Utility floor: >= 0.75 (global); per-distance-band floors: close>=0.80, medium>=0.75, far>=0.70\n ",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 4,
+        "plates_detected": 18,
+        "privacy_score": 0.3848826815642459,
+        "utility_score": 0.988,
+        "recall": 0.931,
+        "fnr": 0.069,
+        "latency_ms": 158.61,
+        "images_tested": 30,
+        "issues": [
+          "Re-identification attacker matches 59% of anonymized faces to the right person (gaussian_r47_p10; chance 1%); with 7% of faces missed by the detector, end-to-end re-ID is 62%"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 47.0,
+          "mode": "relative",
+          "padding": 10
+        },
+        "scale": 0.3,
+        "attack_acc": 0.5875,
+        "attack_std": 0.025884358211089593,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.4134078212290503,
+        "utility_detect": 0.988,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.615583
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.45,
+        "padding": 10,
+        "blur_kernel": 20,
+        "blur_method": "gaussian",
+        "blur_strength": 47.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 3,
+      "duration_seconds": 97.69,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS:\n  - Detection model (NVIDIA NIM RetinaFace primary)    \n  - Detection FNR estimate (for quality tracking)\n  - Hard gate enforcement: Privacy floor >= 0.90 (BLOCKING \u2014 not permissive)\n  - GDPR Art.30 mandatory pre-flight validation (non-null enforcement)\n  - Real",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 4,
+        "plates_detected": 18,
+        "privacy_score": 0.0,
+        "utility_score": 0.998,
+        "recall": 0.931,
+        "fnr": 0.069,
+        "latency_ms": 158.35,
+        "images_tested": 30,
+        "issues": [
+          "Re-identification attacker matches 100% of anonymized faces to the right person (gaussian_a0_p15; chance 1%); with 7% of faces missed by the detector, end-to-end re-ID is 100%"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 0.0,
+          "mode": "absolute",
+          "padding": 15
+        },
+        "scale": 0.3,
+        "attack_acc": 0.9960000000000001,
+        "attack_std": 0.00489897948556636,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.0,
+        "utility_detect": 0.998,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.9958965000000001
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.45,
+        "padding": 15,
+        "blur_kernel": 0,
+        "blur_method": "gaussian",
+        "blur_strength": 0.0,
+        "blur_mode": "absolute"
+      }
+    },
+    {
+      "iteration": 4,
+      "duration_seconds": 101.75,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS:\n  - Detection model (NVIDIA NIM RetinaFace primary) with FNR measurement and model switching\n  - Differential Privacy (DP) budget enforcement: epsilon <= 10.0 per session, delta = 1e-6\n  - Blur kernel specification tied to formal DP calibration (not empirical tu",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 4,
+        "plates_detected": 18,
+        "privacy_score": 0.931,
+        "utility_score": 0.0,
+        "recall": 0.931,
+        "fnr": 0.069,
+        "latency_ms": 159.84,
+        "images_tested": 30,
+        "issues": [
+          "Re-identification attacker matches 1% of anonymized faces to the right person (gaussian_a120_p15; chance 1%); with 7% of faces missed by the detector, end-to-end re-ID is 8%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 120.0,
+          "mode": "absolute",
+          "padding": 15
+        },
+        "scale": 0.3,
+        "attack_acc": 0.01,
+        "attack_std": 0.0,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 1.0,
+        "utility_detect": 0.0,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.07793049999999996
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.45,
+        "padding": 15,
+        "blur_kernel": 120,
+        "blur_method": "gaussian",
+        "blur_strength": 120.0,
+        "blur_mode": "absolute"
+      }
+    },
+    {
+      "iteration": 5,
+      "duration_seconds": 75.01,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS:\n  - Detection model (NVIDIA NIM RetinaFace primary) with FNR measurement and model switching\n  - Differential Privacy (DP) budget enforcement: epsilon <= 10.0 per session, delta = 1e-6\n  - Blur kernel specification tied to formal DP calibration (not empirical tu",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 4,
+        "plates_detected": 18,
+        "privacy_score": 0.931,
+        "utility_score": 0.0,
+        "recall": 0.931,
+        "fnr": 0.069,
+        "latency_ms": 159.65,
+        "images_tested": 30,
+        "issues": [
+          "Re-identification attacker matches 1% of anonymized faces to the right person (gaussian_a120_p15; chance 1%); with 7% of faces missed by the detector, end-to-end re-ID is 8%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 120.0,
+          "mode": "absolute",
+          "padding": 15
+        },
+        "scale": 0.3,
+        "attack_acc": 0.01,
+        "attack_std": 0.0,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 1.0,
+        "utility_detect": 0.0,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.07793049999999996
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.45,
+        "padding": 15,
+        "blur_kernel": 120,
+        "blur_method": "gaussian",
+        "blur_strength": 120.0,
+        "blur_mode": "absolute"
+      }
+    },
+    {
+      "iteration": 6,
+      "duration_seconds": 101.9,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS:\n  - Detection model (NVIDIA NIM RetinaFace primary) with FNR measurement and model switching validation protocol\n  - Differential Privacy (DP) budget enforcement: epsilon <= 10.0 per session, delta = 1e-6\n  - Blur kernel specification tied to formal DP calibrati",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 4,
+        "plates_detected": 18,
+        "privacy_score": 0.9328913153885221,
+        "utility_score": 0.0,
+        "recall": 0.931,
+        "fnr": 0.069,
+        "latency_ms": 158.75,
+        "images_tested": 30,
+        "issues": [
+          "Re-identification attacker matches 1% of anonymized faces to the right person (pixelate_a25_p15; chance 1%); with 7% of faces missed by the detector, end-to-end re-ID is 8%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 25.0,
+          "mode": "absolute",
+          "padding": 15
+        },
+        "scale": 0.3,
+        "attack_acc": 0.008,
+        "attack_std": 0.00291547594742265,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 1.0,
+        "utility_detect": 0.0,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.07606849999999996
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.45,
+        "padding": 15,
+        "blur_kernel": 120,
+        "blur_method": "pixelate",
+        "blur_strength": 25.0,
+        "blur_mode": "absolute"
+      }
+    },
+    {
+      "iteration": 7,
+      "duration_seconds": 69.88,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS (Enforced with Real-Time Violation Detection):\n  \n  CONSTRAINT ENFORCEMENT LAYER:\n    - Detection model (NVIDIA NIM RetinaFace primary) with FNR measurement and model switching validation protocol\n    - Differential Privacy (DP) budget enforcement: epsilon <= 10.",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 3,
+        "plates_detected": 18,
+        "privacy_score": 0.656531030980193,
+        "utility_score": 0.0,
+        "recall": 0.6552,
+        "fnr": 0.3448,
+        "latency_ms": 159.13,
+        "images_tested": 30,
+        "issues": [
+          "34.5% of ground-truth faces missed on this iteration's 30-image sample (20/58)",
+          "Re-identification attacker matches 1% of anonymized faces to the right person (pixelate_a25_p15; chance 1%); with 34% of faces missed by the detector, end-to-end re-ID is 35%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 25.0,
+          "mode": "absolute",
+          "padding": 15
+        },
+        "scale": 0.3,
+        "attack_acc": 0.008,
+        "attack_std": 0.00291547594742265,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 1.0,
+        "utility_detect": 0.0,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.34814520000000004
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.8,
+        "padding": 15,
+        "blur_kernel": 120,
+        "blur_method": "pixelate",
+        "blur_strength": 25.0,
+        "blur_mode": "absolute"
+      }
+    },
+    {
+      "iteration": 8,
+      "duration_seconds": 102.25,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS (Enforced with Real-Time Violation Detection):\n\nCONSTRAINT PRIORITY HIERARCHY (Conflict Resolution):\n  Priority 1: GDPR Compliance (Art.6, Art.17, Art.30) \u2014 Processing suspension if violated\n  Priority 2: Privacy Constraints (re-ID thresholds) \u2014 Frame rejection i",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 3,
+        "plates_detected": 18,
+        "privacy_score": 0.6405586592178771,
+        "utility_score": 0.39,
+        "recall": 0.6552,
+        "fnr": 0.3448,
+        "latency_ms": 159.72,
+        "images_tested": 30,
+        "issues": [
+          "34.5% of ground-truth faces missed on this iteration's 30-image sample (20/58)",
+          "Re-identification attacker matches 3% of anonymized faces to the right person (gaussian_a31_p15; chance 1%); with 34% of faces missed by the detector, end-to-end re-ID is 36%",
+          "Only 39% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 31.0,
+          "mode": "absolute",
+          "padding": 15
+        },
+        "scale": 0.3,
+        "attack_acc": 0.032,
+        "attack_std": 0.016,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.9776536312849162,
+        "utility_detect": 0.39,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.36387
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.8,
+        "padding": 15,
+        "blur_kernel": 31,
+        "blur_method": "gaussian",
+        "blur_strength": 31.0,
+        "blur_mode": "absolute"
+      }
+    },
+    {
+      "iteration": 9,
+      "duration_seconds": 73.31,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS (Enforced with Real-Time Violation Detection):\n\nCONSTRAINT PRIORITY HIERARCHY (Conflict Resolution):\n  Priority 1: GDPR Compliance (Art.6, Art.17, Art.30) \u2014 Processing suspension if violated\n  Priority 2: Privacy Constraints (re-ID thresholds) \u2014 Frame rejection i",
+      "measured": {
+        "detection_model": "haar_cascade",
+        "faces_detected": 2,
+        "plates_detected": 18,
+        "privacy_score": 0.48378080243778565,
+        "utility_score": 0.0,
+        "recall": 0.4828,
+        "fnr": 0.5172,
+        "latency_ms": 51.44,
+        "images_tested": 30,
+        "issues": [
+          "51.7% of ground-truth faces missed on this iteration's 30-image sample (30/58)",
+          "Re-identification attacker matches 1% of anonymized faces to the right person (pixelate_a25_p15; chance 1%); with 52% of faces missed by the detector, end-to-end re-ID is 52%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 25.0,
+          "mode": "absolute",
+          "padding": 15
+        },
+        "scale": 0.3,
+        "attack_acc": 0.008,
+        "attack_std": 0.00291547594742265,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 1.0,
+        "utility_detect": 0.0,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.5182178000000001
+      },
+      "detector_spec": {
+        "detector_type": "haar_cascade",
+        "conf_threshold": 0.45,
+        "padding": 15,
+        "blur_kernel": 31,
+        "blur_method": "pixelate",
+        "blur_strength": 25.0,
+        "blur_mode": "absolute"
+      }
+    },
+    {
+      "iteration": 10,
+      "duration_seconds": 64.0,
+      "updated_config_preview": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS (Enforced with Real-Time Violation Detection):\n\nCONSTRAINT PRIORITY HIERARCHY (Conflict Resolution):\n  Priority 1: GDPR Compliance (Art.6, Art.17, Art.30) \u2014 Processing suspension if violated\n  Priority 2: Privacy Constraints (re-ID thresholds + detector FNR accou",
+      "measured": {
+        "detection_model": "haar_cascade",
+        "faces_detected": 2,
+        "plates_detected": 18,
+        "privacy_score": 0.4720111731843576,
+        "utility_score": 0.39,
+        "recall": 0.4828,
+        "fnr": 0.5172,
+        "latency_ms": 51.05,
+        "images_tested": 30,
+        "issues": [
+          "51.7% of ground-truth faces missed on this iteration's 30-image sample (30/58)",
+          "Re-identification attacker matches 3% of anonymized faces to the right person (gaussian_a31_p15; chance 1%); with 52% of faces missed by the detector, end-to-end re-ID is 53%",
+          "Only 39% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 31.0,
+          "mode": "absolute",
+          "padding": 15
+        },
+        "scale": 0.3,
+        "attack_acc": 0.032,
+        "attack_std": 0.016,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.9776536312849162,
+        "utility_detect": 0.39,
+        "median_face_px": 29.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.529805
+      },
+      "detector_spec": {
+        "detector_type": "haar_cascade",
+        "conf_threshold": 0.45,
+        "padding": 15,
+        "blur_kernel": 31,
+        "blur_method": "gaussian",
+        "blur_strength": 31.0,
+        "blur_mode": "absolute"
+      }
+    }
+  ],
+  "initial_config": "\nPrivacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nDetection Model:\n  - Current: Haar Cascade (cv2.CascadeClassifier) \u2014 2001 baseline, CPU-only\n  - Planned upgrade: RetinaFace \u2014 current SOTA, handles occluded/angled faces\n  - Prof Tan recommendation: NVIDIA NIM detection model via NemoBot API\n  - LoRA adapter: optional fine-tuning layer for deployment-specific context\n    (adapter file is separable \u2014 enables Art.17 erasure by deleting adapter)\n\nFace Detection Parameters:\n  - Blur method: gaussian  (options: gaussian | pixelate | solid)\n  - Blur strength: Gaussian kernel size = 31\n    (strength can also be set relative to face size, e.g. \"N blocks across the\n     face\" for pixelate or \"P% of face width\" for gaussian)\n  - Blur sigma: 15\n  - Detection confidence threshold: 0.6\n  - Padding around detected face: 10px\n\nLicense Plate Detection:\n  - Method: MSER (Maximally Stable Extremal Regions)\n  - Blur kernel size: 25\n\nMetadata Encryption:\n  - Algorithm: AES-256-GCM\n  - Key derivation: Argon2id\n  - Pseudonymisation: HMAC-SHA256\n\nAudit Logging (Upstream Layer \u2014 GDPR Art.30 / Art.17):\n  - Format: Structured JSON with ISO 8601 timestamps\n  - Chain of custody: SHA3-256 hash chaining (tamper-evident)\n  - Art.30 fields: processing purpose, data subject category, retention period\n  - Art.17 fields: deletion request tracking, erasure confirmation\n  - Feedback: natural language summary fed into TextGrad as loss signal\n\nProcessing Pipeline Order:\n  1. Ingest raw video frame\n  2. Detect faces (Haar Cascade / RetinaFace / NVIDIA NIM)\n  3. Detect license plates (MSER)\n  4. Apply privacy-preserving transformations (blur/mask)\n  5. Encrypt and pseudonymise metadata\n  6. Write tamper-evident audit log entry (SHA3-256 hash chain)\n  7. Upstream: generate textual feedback from audit log\n  8. TextGrad: receive feedback, compute loss, apply textual gradient\n  9. Output anonymised frame + encrypted metadata + updated config\n",
+  "final_config": "Privacy-Preserving Video Analytics Pipeline Configuration\n==========================================================\n\nSYSTEM CONSTRAINTS (Enforced with Real-Time Violation Detection):\n\nCONSTRAINT PRIORITY HIERARCHY (Conflict Resolution):\n  Priority 1: GDPR Compliance (Art.6, Art.17, Art.30) \u2014 Processing suspension if violated\n  Priority 2: Privacy Constraints (re-ID thresholds + detector FNR accounting) \u2014 Frame rejection if violated\n  Priority 3: Use-Case Utility Constraints (pre-blur feature-agnostic, non-facial) \u2014 Escalation if violated\n  Priority 4: Post-Blur Facial Detectability \u2014 EXPLICITLY DEPRIORITIZED for privacy-critical use cases\n\nCRITICAL CONSTRAINT COMPATIBILITY LAYER (NEW \u2014 Addresses Utility/Privacy Tradeoff Asymmetry):\n  \n  CONSTRAINT INCOMPATIBILITY ACKNOWLEDGMENT:\n    * Tracking continuity \u2265 0.75 (DeepSORT) directly conflicts with per-frame re-ID \u2264 5%\n    * High tracking continuity = smooth motion patterns = motion-pattern re-identification vector\n    * RESOLUTION REQUIRED: Select one of three explicit modes:\n    \n    MODE A: Privacy-Critical (Recommended for GDPR Art.6(1)(f) with high-risk populations)\n      - Per-frame re-ID success target: \u2264 5% (5x margin over random guessing)\n      - Temporal re-ID success target: \u2264 8% (via motion pattern correlation)\n      - Motion vector constraint (NEW): Pearson correlation between pre-blur and post-blur bounding-box motion vectors \u2264 0.3\n      - DeepSORT tracking continuity (RELAXED): \u2265 0.5 (trade-off: some tracklet breaks to prevent motion-pattern re-ID)\n      - Utility target: \u2265 0.60 (measured exclusively on pre-blur gait/clothing features)\n      - Detector FNR accounting (NEW): Per-frame re-ID denominator includes undetected faces; re-ID_success = (matched_identities) / (all_ground_truth_faces)\n      - Bounding-box pattern privacy constraint (NEW): Detector false negatives must have Fisher's exact test p-value > 0.05 against identity (spatial miss patterns must not leak identity)\n    \n    MODE B: Balanced (For Art.6(1)(e) legitimate interest with moderate privacy concern)\n      - Per-frame re-ID success target: \u2264 10% (trade-off: wider threshold for better tracking)\n      - Temporal re-ID success target: \u2264 15%\n      - Motion vector constraint: Pearson correlation between pre-blur and post-blur motion vectors \u2264 0.5\n      - DeepSORT tracking continuity: \u2265 0.70\n      - Utility target: \u2265 0.75 (measured on pre-blur features with facial regions redacted)\n      - Detector FNR accounting: Same as Mode A\n      - Bounding-box pattern privacy constraint: Fisher's exact test p-value > 0.05\n    \n    MODE C: Utility-Optimized (For non-sensitive use cases; requires explicit legal justification)\n      - Per-frame re-ID success target: \u2264 15%\n      - Temporal re-ID success target: \u2264 25%\n      - Motion vector constraint: Pearson correlation \u2264 0.7\n      - DeepSORT tracking continuity: \u2265 0.75\n      - Utility target: \u2265 0.80\n      - Detector FNR accounting: Same as Mode A\n      - Bounding-box pattern privacy constraint: Same as Mode A\n      - REQUIRES: Explicit DPIA document justifying why re-ID risk \u2264 15% is proportionate\n    \n    MODE SELECTION GATE: Before processing frame 0, operator must:\n      1. Document which mode is selected\n      2. If Mode B or C, provide Art.6 justification explaining why higher re-ID risk is proportionate\n      3. If Detector FNR > 20% observed in first 100 frames, system escalates to Data Controller for review\n\nFORMAL THREAT MODEL SPECIFICATION (REVISED):\n  Attacker_Capability_Set:\n    - has_access_to_pre_blur_frames: false (blur provides security against archival re-identification)\n    - has_enrollment_database: true (worst-case: attacker possesses reference faces for data subjects)\n    - can_perform_temporal_linking: true (attacker correlates faces across 30-frame sequences)\n    - can_apply_temporal_superresolution: true (attacker reconstructs face structure via optical flow across adjacent blurred frames)\n    - can_analyze_bounding_box_patterns: true (NEW: attacker uses spatial consistency + motion vectors as re-ID signal)\n    - can_infer_identity_from_detector_misses: true (NEW: attacker uses false negatives as identity indicator)\n    - access_to_metadata_timestamps: false (blur sufficient for video-only privacy)\n    \n  Re_ID_Success_Definition (Mode-Dependent):\n    metric_per_frame: \"FaceNet_embedding_distance OR temporal_tracking_pattern_correlation OR motion_vector_analysis\"\n    \n    Sub-metric 1 (Facial Embedding):\n      model: \"FaceNet (Schroff et al. 2015) trained on VGGFace2 or equivalent\"\n      distance_metric: \"L2 Euclidean distance on 128-dim face embedding\"\n      threshold_per_frame: 0.65 (conservative threshold; 0.65 \u2248 95% true positive rate on face pairs study)\n      validation_basis: \"Empirically validated on face-pairs dataset + temporal attack simulation\"\n      denominator: \"All ground-truth faces in frame (including detector misses)\"\n      \n    Sub-metric 2 (Motion Pattern Correlation):\n      measurement: \"Pearson correlation coefficient between pre-blur bounding-box motion vectors (dx, dy, dw, dh) and post-blur bounding-box motion vectors, computed over 30-frame windows\"\n      threshold_per_mode: \n        - MODE A: correlation \u2264 0.30 (attackers cannot reliably reconstruct motion from blur)\n        - MODE B: correlation \u2264 0.50\n        - MODE C: correlation \u2264 0.70\n      validation_basis: \"Optical flow analysis + temporal super-resolution attack simulation\"\n      \n    Sub-metric 3 (Bounding-Box Spatial Pattern):\n      measurement: \"Fisher's exact test: (detector_false_negative_locations) vs. (person_identity)\"\n      p_value_threshold: 0.05 (p > 0.05 required; spatial miss patterns must not correlate with identity)\n      validation_basis: \"Chi-square independence test across 1,000+ frame sample\"\n      \n    Sub-metric 4 (Temporal Re-ID via Chaining):\n      measurement: \"(1 - detector_FNR) \u00d7 per_frame_reid_rate + temporal_motion_correlation\"\n      formula: \"end_to_end_reid = (detected_frames_rate) \u00d7 (per_frame_reid_on_detected) + (correlation_above_threshold) \u00d7 0.5\"\n      threshold_per_mode:\n        - MODE A: \u2264 0.08\n        - MODE B: \u2264 0.15\n        - MODE C: \u2264 0.25\n\nDETECTOR FALSE NEGATIVE RATE INTEGRATION (NEW \u2014 Critical for Privacy Accounting):\n  \n  Per-Frame Re-ID Denominator (Revised):\n    Definition: \"re_id_success_rate = (number of re-identified ground-truth faces) / (total ground-truth faces in frame, INCLUDING undetected)\"\n    Rationale: \"Undetected faces are privacy-neutral (attacker cannot re-identify if detector fails), but only if spatial miss patterns do not correlate with identity.\"\n    \n  FNR Monitoring & Escalation:\n    - Baseline (acceptable): FNR \u2264 10% per 100-frame window\n    - Elevated (escalation required): 10% < FNR \u2264 25%",
+  "audit_log_entries": [
+    {
+      "timestamp": "2026-12-12T14:38:23.978024+00:00",
+      "frame_id": "17_Ceremony_Ceremony_17_171",
+      "faces_detected": 6,
+      "plates_detected": 0,
+      "blur_kernel": 31,
+      "privacy_score": 0.3333,
+      "utility_score": 0.9263,
+      "gdpr_compliant": true,
+      "detection_model": "haar_cascade",
+      "issues": [
+        "67% FNR on this frame (6/9 faces missed)"
+      ],
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "entry_hash": "f7ea6644bc68fdb2f6c0a0f6aca70da1505b1492d444d2636a80d3fb3abfa415"
+    },
+    {
+      "timestamp": "2026-12-12T14:38:23.978202+00:00",
+      "frame_id": "0_Parade_Parade_0_429",
+      "faces_detected": 2,
+      "plates_detected": 0,
+      "blur_kernel": 31,
+      "privacy_score": 0.6667,
+      "utility_score": 0.9652,
+      "gdpr_compliant": true,
+      "detection_model": "haar_cascade",
+      "issues": [
+        "33% FNR on this frame (1/3 faces missed)"
+      ],
+      "prev_hash": "f7ea6644bc68fdb2f6c0a0f6aca70da1505b1492d444d2636a80d3fb3abfa415",
+      "entry_hash": "3a137c51d972770a17eb3c5b93960beda299c3b74fef3e44b92848b6d78efb0b"
+    },
+    {
+      "timestamp": "2026-12-12T14:38:23.978267+00:00",
+      "frame_id": "31_Waiter_Waitress_Waiter_Waitress_31_276",
+      "faces_detected": 1,
+      "plates_detected": 0,
+      "blur_kernel": 31,
+      "privacy_score": 1.0,
+      "utility_score": 0.6347,
+      "gdpr_compliant": true,
+      "detection_model": "haar_cascade",
+      "issues": [],
+      "prev_hash": "3a137c51d972770a17eb3c5b93960beda299c3b74fef3e44b92848b6d78efb0b",
+      "entry_hash": "cf0744d0809616d7286f60d43b21aa1e7b75a989d89adf0e920be1d1a53d6a4f"
+    },
+    {
+      "timestamp": "2026-12-12T14:38:23.978321+00:00",
+      "frame_id": "50_Celebration_Or_Party_birthdayparty_50_144",
+      "faces_detected": 3,
+      "plates_detected": 0,
+      "blur_kernel": 31,
+      "privacy_score": 0.0,
+      "utility_score": 0.9483,
+      "gdpr_compliant": true,
+      "detection_model": "haar_cascade",
+      "issues": [
+        "100% FNR on this frame (1/1 faces missed)"
+      ],
+      "prev_hash": "cf0744d0809616d7286f60d43b21aa1e7b75a989d89adf0e920be1d1a53d6a4f",
+      "entry_hash": "bb30624f1516e6d1b1b5e0b3a2078410c8e42f10fcb6e5cdb13dea96a9f76071"
+    }
+  ],
+  "optimization_successful": true,
+  "audit_chain_verified": true
+}
