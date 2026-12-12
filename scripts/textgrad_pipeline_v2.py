@@ -639,6 +639,13 @@ def _seed_real_audit_entries(audit_log: "AuditLog", results: dict, sample, n: in
 # 7. TEXTGRAD OPTIMIZATION LOOP
 # ---------------------------------------------------------------------------
 
+# API spend tracking (Claude Haiku 4.5 list price, USD per million tokens) and a
+# hard per-job cap, so a run can never drain the account: PRIVGRAD_MAX_USD.
+PRICE_IN, PRICE_OUT = 1.0, 5.0
+MAX_USD = float(os.environ.get("PRIVGRAD_MAX_USD", "0.25"))
+USAGE = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "usd": 0.0}
+
+
 def _make_claude_engine(model: str, temperature: float):
     """TextGrad's stock ChatAnthropic breaks here in three ways: anthropic>=2
     rejects its `temperature` keyword, Claude 4.5 models reject temperature and
@@ -653,10 +660,18 @@ def _make_claude_engine(model: str, temperature: float):
             kw = dict(model=self.model_string, max_tokens=max_tokens,
                       system=system_prompt or self.system_prompt,
                       messages=[{"role": "user", "content": content}])
+            if USAGE["usd"] >= MAX_USD:
+                raise RuntimeError(f"API budget for this job reached (${USAGE['usd']:.3f} >= ${MAX_USD})")
             try:
                 r = self.client.messages.create(**kw, extra_body={"temperature": temperature})
             except anthropic.BadRequestError:
                 r = self.client.messages.create(**kw)
+            u = getattr(r, "usage", None)
+            if u is not None:
+                USAGE["calls"] += 1
+                USAGE["input_tokens"] += u.input_tokens
+                USAGE["output_tokens"] += u.output_tokens
+                USAGE["usd"] = (USAGE["input_tokens"] * PRICE_IN + USAGE["output_tokens"] * PRICE_OUT) / 1e6
             return r.content[0].text
 
         def _generate_from_single_prompt(self, prompt, system_prompt=None, **kwargs):
@@ -933,6 +948,7 @@ if __name__ == "__main__":
             temperature=float(sys.argv[sys.argv.index("--temperature") + 1])
             if "--temperature" in sys.argv else 0.7,
         )
+        results["api_usage"] = dict(USAGE)
         out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else \
             os.path.join(os.path.dirname(__file__), "..", "outputs", "textgrad_results.json")
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)

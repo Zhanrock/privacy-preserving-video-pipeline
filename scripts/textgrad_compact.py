@@ -133,8 +133,9 @@ def main() -> None:
             "reid": m["reid"], "detector_spec": m["spec"],
         })
         print(f"iter {i + 1}: {describe(m['spec'])} privacy={m['privacy_score']:.3f} "
-              f"utility={m['utility_score']:.3f}", flush=True)
+              f"utility={m['utility_score']:.3f} api=${tgp.USAGE['usd']:.3f}", flush=True)
     results["final_config"] = var.value
+    results["api_usage"] = dict(tgp.USAGE)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=2, default=str))
     print(f"saved {args.out}")
