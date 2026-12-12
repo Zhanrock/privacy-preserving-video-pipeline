@@ -431,11 +431,16 @@ def parse_config_to_detector_spec(config_text: str) -> dict:
     """
     c = config_text.lower()
 
-    if "retinaface" in c:
+    # Read the detector from the "Current:" / "Face detection model:" line when
+    # there is one. Searching the whole text picked RetinaFace for the initial
+    # config, because it is named on the "Planned upgrade" line.
+    cur = re.search(r"(?:current|detection model|detector)\s*:\s*([^\n]+)", c)
+    dc = cur.group(1) if cur else c
+    if "retinaface" in dc:
         detector_type = "retinaface"
-    elif "yunet" in c:
+    elif "yunet" in dc:
         detector_type = "yunet"
-    elif "nvidia nim" in c or "nemobot api" in c:
+    elif "nvidia nim" in dc or "nemobot api" in dc:
         # Not runnable locally — ground against the strongest detector we
         # can actually execute rather than skip measurement.
         detector_type = "yunet"
@@ -634,6 +639,36 @@ def _seed_real_audit_entries(audit_log: "AuditLog", results: dict, sample, n: in
 # 7. TEXTGRAD OPTIMIZATION LOOP
 # ---------------------------------------------------------------------------
 
+def _make_claude_engine(model: str, temperature: float):
+    """TextGrad's stock ChatAnthropic breaks here in three ways: anthropic>=2
+    rejects its `temperature` keyword, Claude 4.5 models reject temperature and
+    top_p together, and its on-disk prompt cache plus temperature 0 makes
+    repeated runs identical (no error bars). This engine sends temperature
+    only, never caches, and joins list inputs as text."""
+    import anthropic
+    from textgrad.engine.anthropic import ChatAnthropic
+
+    class _Engine(ChatAnthropic):
+        def _create(self, content, system_prompt=None, max_tokens=2000, **_):
+            kw = dict(model=self.model_string, max_tokens=max_tokens,
+                      system=system_prompt or self.system_prompt,
+                      messages=[{"role": "user", "content": content}])
+            try:
+                r = self.client.messages.create(**kw, extra_body={"temperature": temperature})
+            except anthropic.BadRequestError:
+                r = self.client.messages.create(**kw)
+            return r.content[0].text
+
+        def _generate_from_single_prompt(self, prompt, system_prompt=None, **kwargs):
+            return self._create(prompt, system_prompt, **kwargs)
+
+        def _generate_from_multiple_input(self, content, system_prompt=None, **kwargs):
+            return self._create("\n".join(c for c in content if isinstance(c, str)),
+                                system_prompt, **kwargs)
+
+    return _Engine(model_string=model)
+
+
 def run_textgrad_optimization(
     anthropic_api_key: str,
     n_iterations: int = 3,
@@ -643,6 +678,7 @@ def run_textgrad_optimization(
     grounding_sample_size: int = 40,
     grounding_seed: int = 42,
     reid=None,
+    temperature: float = 0.7,
 ) -> dict:
     """
     Core TextGrad loop.
@@ -674,8 +710,8 @@ def run_textgrad_optimization(
         # For now fall through to Claude
         print("[WARNING] NemoBot TextGrad integration pending. Using Claude.")
 
-    tg.set_backward_engine("claude-haiku-4-5-20251001", override=True)
-    engine = tg.get_engine("claude-haiku-4-5-20251001")
+    engine = _make_claude_engine("claude-haiku-4-5-20251001", temperature)
+    tg.set_backward_engine(engine, override=True)
 
     # Pipeline config as TextGrad Variable
     pipeline_config = tg.Variable(
@@ -867,7 +903,12 @@ if __name__ == "__main__":
         from privacy_pipeline.attacks.reid_eval import ReIDEvaluator
         gal = Path(sys.argv[sys.argv.index("--reid-gallery") + 1])
         print(f"[Re-ID] loading gallery {gal} ...")
-        reid = ReIDEvaluator(gal, REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx")
+        # --reid-scale shrinks probe faces (0.3 ~ 29 px CCTV faces). Oracle
+        # attacker off: the loop only uses the realistic re-detect attacker.
+        reid_scale = float(sys.argv[sys.argv.index("--reid-scale") + 1]) \
+            if "--reid-scale" in sys.argv else 1.0
+        reid = ReIDEvaluator(gal, REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx",
+                             scale=reid_scale, oracle=False)
         print(f"[Re-ID] {len(reid.items)} faces, {len(reid.uniq)} identities, "
               f"clear-face attack accuracy {reid.upper_bound:.1%}")
 
@@ -889,8 +930,12 @@ if __name__ == "__main__":
             api_key, n_iterations=n_iter, verbose=True,
             backend=backend, nemobot_endpoint=nemobot_ep,
             grounding_sample_size=sample_size, reid=reid,
+            temperature=float(sys.argv[sys.argv.index("--temperature") + 1])
+            if "--temperature" in sys.argv else 0.7,
         )
-        out = os.path.join(os.path.dirname(__file__), "..", "outputs", "textgrad_results.json")
+        out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else \
+            os.path.join(os.path.dirname(__file__), "..", "outputs", "textgrad_results.json")
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         with open(out, "w") as f:
             json.dump(results, f, indent=2)
         print(f"\nResults saved: {out}")
