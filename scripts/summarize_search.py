@@ -57,14 +57,14 @@ def main() -> None:
             runs[("random", scale)].append(pts)
         else:
             reid = r["iterations"][0].get("reid") or {}
-            scale = reid.get("scale", 1.0)
-            runs[("textgrad", scale)].append(points(r))
+            scale = r.get("reid_scale", reid.get("scale", 1.0))
+            runs[(r.get("method", "textgrad"), scale)].append(points(r))
 
     lines = ["| scale | method | runs | evals | best P×U (mean ± sd) | hypervolume (mean ± sd) |",
              "|---|---|---|---|---|---|"]
     curves = {}
     for (method, scale), all_pts in sorted(runs.items(), key=lambda kv: (kv[0][1], kv[0][0])):
-        if method == "textgrad" and scale in initial:
+        if method != "random" and scale in initial:
             all_pts = [[initial[scale]] + p for p in all_pts]
         k = min(len(p) for p in all_pts)
         bp = np.array([[max(a * b for a, b in p[:i + 1]) for i in range(k)] for p in all_pts])
@@ -85,7 +85,7 @@ def main() -> None:
     scales = sorted({s for _, s in curves})
     fig, axes = plt.subplots(1, len(scales), figsize=(5 * len(scales), 3.5), squeeze=False)
     for ax, s in zip(axes[0], scales):
-        for method, color in (("textgrad", "#2a6fdb"), ("random", "#888888")):
+        for method, color in (("textgrad", "#d9822b"), ("textgrad_compact", "#2a6fdb"), ("random", "#888888")):
             if (method, s) not in curves:
                 continue
             hv = curves[(method, s)]
