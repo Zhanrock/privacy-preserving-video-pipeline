@@ -137,20 +137,10 @@ jobs:
         run: |
           mkdir -p out
           bash scripts/fetch_data.sh > out/$TAG.fetch.log 2>&1
-          read EVALS SAMPLE TEMP < <(python -c "import json;p=json.load(open('experiments/plan.json'));print(p['evals'],p['sample_size'],p['temperature'])")
-          if [ "${{ matrix.method }}" = textgrad ]; then
-            if [ -z "$ANTHROPIC_API_KEY" ]; then
-              echo "ANTHROPIC_API_KEY secret is not set" | tee out/$TAG.log; exit 1
-            fi
-            python scripts/textgrad_pipeline_v2.py --optimize --iterations $EVALS --sample-size $SAMPLE \
-              --reid-gallery data/reid_gallery --reid-scale ${{ matrix.scale }} --temperature $TEMP \
-              --out out/$TAG.json > out/$TAG.log 2>&1
-          else
-            python scripts/random_search_baseline.py --reid-gallery data/reid_gallery \
-              --reid-scale ${{ matrix.scale }} --evals $EVALS --seed ${{ matrix.rep }} \
-              --sample-size $SAMPLE --out out/$TAG.json > out/$TAG.log 2>&1
+          if [[ "${{ matrix.method }}" == textgrad* && -z "$ANTHROPIC_API_KEY" ]]; then
+            echo "ANTHROPIC_API_KEY secret is not set" | tee out/$TAG.log; exit 1
           fi
-          test -f out/$TAG.json
+          bash experiments/run_one.sh "${{ matrix.method }}" "${{ matrix.scale }}" "${{ matrix.rep }}" out > out/$TAG.log 2>&1
       - if: always()
         run: tail -c 20000 out/$TAG.log > /tmp/t 2>/dev/null && mv /tmp/t out/$TAG.log || true
       - if: always()
@@ -174,9 +164,9 @@ jobs:
       - name: Gather and summarize
         run: |
           D=results/${{ needs.check.outputs.id }}
-          mkdir -p $D/logs
+          mkdir -p $D/run-logs
           find artifacts -name '*.json' -exec cp {} $D/ \;
-          find artifacts -name '*.log' -exec cp {} $D/logs/ \;
+          find artifacts -name '*.log' -exec cp {} $D/run-logs/ \;
           python scripts/summarize_search.py --dir $D || echo "summary failed" > $D/summary.md
           cp experiments/plan.json $D/plan.json
           {
