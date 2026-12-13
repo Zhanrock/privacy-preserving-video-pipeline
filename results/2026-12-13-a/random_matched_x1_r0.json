@@ -1,0 +1,578 @@
+{
+  "method": "random_matched",
+  "seed": 0,
+  "reid_scale": 1.0,
+  "sample_size": 40,
+  "initial": {
+    "detection_model": "haar_cascade",
+    "faces_detected": 2,
+    "plates_detected": 18,
+    "privacy_score": 0.013240832910106692,
+    "utility_score": 0.996,
+    "recall": 0.4828,
+    "fnr": 0.5172,
+    "latency_ms": 51.73,
+    "images_tested": 30,
+    "issues": [
+      "51.7% of ground-truth faces missed on this iteration's 30-image sample (30/58)",
+      "Re-identification attacker matches 97% of anonymized faces to the right person (gaussian_a31_p10; chance 1%); with 52% of faces missed by the detector, end-to-end re-ID is 98%"
+    ]
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "duration_seconds": 40.97,
+      "point": {
+        "det": "haar_cascade",
+        "conf": 0.54,
+        "pad": 2,
+        "form": "pixelate_relative",
+        "strength": 12
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: Haar Cascade\nDetection confidence threshold: 0.54\nPadding around detected face: 2px\nBlur method: pixelate\nBlur strength: 12 blocks across the face\n",
+      "measured": {
+        "detection_model": "haar_cascade",
+        "faces_detected": 2,
+        "plates_detected": 18,
+        "privacy_score": 0.09268583037074662,
+        "utility_score": 0.916,
+        "recall": 0.4828,
+        "fnr": 0.5172,
+        "latency_ms": 53.11,
+        "images_tested": 30,
+        "issues": [
+          "51.7% of ground-truth faces missed on this iteration's 30-image sample (30/58)",
+          "Re-identification attacker matches 81% of anonymized faces to the right person (pixelate_r12_p2; chance 1%); with 52% of faces missed by the detector, end-to-end re-ID is 90%"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 12.0,
+          "mode": "relative",
+          "padding": 2
+        },
+        "scale": 1.0,
+        "attack_acc": 0.8055,
+        "attack_std": 0.01983683442487737,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.19197562214321995,
+        "utility_detect": 0.916,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.9032508
+      },
+      "detector_spec": {
+        "detector_type": "haar_cascade",
+        "conf_threshold": 0.54,
+        "padding": 2,
+        "blur_kernel": 31,
+        "blur_method": "pixelate",
+        "blur_strength": 12.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 2,
+      "duration_seconds": 43.1,
+      "point": {
+        "det": "retinaface",
+        "conf": 0.89,
+        "pad": 13,
+        "form": "pixelate_relative",
+        "strength": 4
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: RetinaFace\nDetection confidence threshold: 0.89\nPadding around detected face: 13px\nBlur method: pixelate\nBlur strength: 4 blocks across the face\n",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 0,
+        "plates_detected": 18,
+        "privacy_score": 0.17152442864398176,
+        "utility_score": 0.0,
+        "recall": 0.1724,
+        "fnr": 0.8276,
+        "latency_ms": 94.65,
+        "images_tested": 30,
+        "issues": [
+          "82.8% of ground-truth faces missed on this iteration's 30-image sample (48/58)",
+          "Re-identification attacker matches 2% of anonymized faces to the right person (pixelate_r4_p13; chance 1%); with 83% of faces missed by the detector, end-to-end re-ID is 83%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 4.0,
+          "mode": "relative",
+          "padding": 13
+        },
+        "scale": 1.0,
+        "attack_acc": 0.015,
+        "attack_std": 0.0,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.9949212798374809,
+        "utility_detect": 0.0,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.8256342
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.89,
+        "padding": 13,
+        "blur_kernel": 31,
+        "blur_method": "pixelate",
+        "blur_strength": 4.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 3,
+      "duration_seconds": 43.8,
+      "point": {
+        "det": "retinaface",
+        "conf": 0.44,
+        "pad": 21,
+        "form": "gaussian_relative",
+        "strength": 66
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: RetinaFace\nDetection confidence threshold: 0.44\nPadding around detected face: 21px\nBlur method: gaussian\nBlur strength: kernel 66% of face width\n",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 4,
+        "plates_detected": 18,
+        "privacy_score": 0.6756724225495176,
+        "utility_score": 0.936,
+        "recall": 0.931,
+        "fnr": 0.069,
+        "latency_ms": 102.08,
+        "images_tested": 30,
+        "issues": [
+          "Re-identification attacker matches 28% of anonymized faces to the right person (gaussian_r66_p21; chance 1%); with 7% of faces missed by the detector, end-to-end re-ID is 33%"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 66.0,
+          "mode": "relative",
+          "padding": 21
+        },
+        "scale": 1.0,
+        "attack_acc": 0.27999999999999997,
+        "attack_std": 0.02715695122800054,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.7257491112239716,
+        "utility_detect": 0.936,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.32930049999999994
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.44,
+        "padding": 21,
+        "blur_kernel": 31,
+        "blur_method": "gaussian",
+        "blur_strength": 66.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 4,
+      "duration_seconds": 42.44,
+      "point": {
+        "det": "retinaface",
+        "conf": 0.7,
+        "pad": 7,
+        "form": "pixelate_relative",
+        "strength": 5
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: RetinaFace\nDetection confidence threshold: 0.7\nPadding around detected face: 7px\nBlur method: pixelate\nBlur strength: 5 blocks across the face\n",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 3,
+        "plates_detected": 18,
+        "privacy_score": 0.842654748603352,
+        "utility_score": 0.0,
+        "recall": 0.8448,
+        "fnr": 0.1552,
+        "latency_ms": 102.27,
+        "images_tested": 30,
+        "issues": [
+          "15.5% of ground-truth faces missed on this iteration's 30-image sample (9/58)",
+          "Re-identification attacker matches 1% of anonymized faces to the right person (pixelate_r5_p7; chance 1%); with 16% of faces missed by the detector, end-to-end re-ID is 16%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 5.0,
+          "mode": "relative",
+          "padding": 7
+        },
+        "scale": 1.0,
+        "attack_acc": 0.0125,
+        "attack_std": 0.0031622776601683794,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.9974606399187405,
+        "utility_detect": 0.0,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.1649064
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.7,
+        "padding": 7,
+        "blur_kernel": 31,
+        "blur_method": "pixelate",
+        "blur_strength": 5.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 5,
+      "duration_seconds": 40.67,
+      "point": {
+        "det": "haar_cascade",
+        "conf": 0.71,
+        "pad": 23,
+        "form": "pixelate_relative",
+        "strength": 4
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: Haar Cascade\nDetection confidence threshold: 0.71\nPadding around detected face: 23px\nBlur method: pixelate\nBlur strength: 4 blocks across the face\n",
+      "measured": {
+        "detection_model": "haar_cascade",
+        "faces_detected": 2,
+        "plates_detected": 18,
+        "privacy_score": 0.48181919756221436,
+        "utility_score": 0.0,
+        "recall": 0.4828,
+        "fnr": 0.5172,
+        "latency_ms": 53.14,
+        "images_tested": 30,
+        "issues": [
+          "51.7% of ground-truth faces missed on this iteration's 30-image sample (30/58)",
+          "Re-identification attacker matches 1% of anonymized faces to the right person (pixelate_r4_p23; chance 1%); with 52% of faces missed by the detector, end-to-end re-ID is 52%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 4.0,
+          "mode": "relative",
+          "padding": 23
+        },
+        "scale": 1.0,
+        "attack_acc": 0.012,
+        "attack_std": 0.0029154759474226497,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.9979685119349924,
+        "utility_detect": 0.0,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.520149
+      },
+      "detector_spec": {
+        "detector_type": "haar_cascade",
+        "conf_threshold": 0.71,
+        "padding": 23,
+        "blur_kernel": 31,
+        "blur_method": "pixelate",
+        "blur_strength": 4.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 6,
+      "duration_seconds": 38.92,
+      "point": {
+        "det": "yunet",
+        "conf": 0.89,
+        "pad": 22,
+        "form": "pixelate_relative",
+        "strength": 4
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: YuNet\nDetection confidence threshold: 0.89\nPadding around detected face: 22px\nBlur method: pixelate\nBlur strength: 4 blocks across the face\n",
+      "measured": {
+        "detection_model": "yunet",
+        "faces_detected": 2,
+        "plates_detected": 18,
+        "privacy_score": 0.7025918232605384,
+        "utility_score": 0.0,
+        "recall": 0.7069,
+        "fnr": 0.2931,
+        "latency_ms": 12.89,
+        "images_tested": 30,
+        "issues": [
+          "29.3% of ground-truth faces missed on this iteration's 30-image sample (17/58)",
+          "Re-identification attacker matches 2% of anonymized faces to the right person (pixelate_r4_p22; chance 1%); with 29% of faces missed by the detector, end-to-end re-ID is 30%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 4.0,
+          "mode": "relative",
+          "padding": 22
+        },
+        "scale": 1.0,
+        "attack_acc": 0.016,
+        "attack_std": 0.004898979485566356,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.9939055358049771,
+        "utility_detect": 0.0,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.30279835000000005
+      },
+      "detector_spec": {
+        "detector_type": "yunet",
+        "conf_threshold": 0.89,
+        "padding": 22,
+        "blur_kernel": 31,
+        "blur_method": "pixelate",
+        "blur_strength": 4.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 7,
+      "duration_seconds": 40.96,
+      "point": {
+        "det": "haar_cascade",
+        "conf": 0.31,
+        "pad": 26,
+        "form": "pixelate_relative",
+        "strength": 13
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: Haar Cascade\nDetection confidence threshold: 0.31\nPadding around detected face: 26px\nBlur method: pixelate\nBlur strength: 13 blocks across the face\n",
+      "measured": {
+        "detection_model": "haar_cascade",
+        "faces_detected": 2,
+        "plates_detected": 18,
+        "privacy_score": 0.10028704926358567,
+        "utility_score": 0.786,
+        "recall": 0.4828,
+        "fnr": 0.5172,
+        "latency_ms": 53.8,
+        "images_tested": 30,
+        "issues": [
+          "51.7% of ground-truth faces missed on this iteration's 30-image sample (30/58)",
+          "Re-identification attacker matches 79% of anonymized faces to the right person (pixelate_r13_p26; chance 1%); with 52% of faces missed by the detector, end-to-end re-ID is 90%"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "pixelate",
+          "strength": 13.0,
+          "mode": "relative",
+          "padding": 26
+        },
+        "scale": 1.0,
+        "attack_acc": 0.79,
+        "attack_std": 0.011510864433221349,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.2077196546470289,
+        "utility_detect": 0.786,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.8957674
+      },
+      "detector_spec": {
+        "detector_type": "haar_cascade",
+        "conf_threshold": 0.31,
+        "padding": 26,
+        "blur_kernel": 31,
+        "blur_method": "pixelate",
+        "blur_strength": 13.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 8,
+      "duration_seconds": 42.36,
+      "point": {
+        "det": "retinaface",
+        "conf": 0.79,
+        "pad": 30,
+        "form": "solid_absolute",
+        "strength": 0
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: RetinaFace\nDetection confidence threshold: 0.79\nPadding around detected face: 30px\nBlur method: solid\n",
+      "measured": {
+        "detection_model": "retinaface",
+        "faces_detected": 3,
+        "plates_detected": 18,
+        "privacy_score": 0.6868977653631285,
+        "utility_score": 0.0,
+        "recall": 0.6897,
+        "fnr": 0.3103,
+        "latency_ms": 101.43,
+        "images_tested": 30,
+        "issues": [
+          "31.0% of ground-truth faces missed on this iteration's 30-image sample (18/58)",
+          "Re-identification attacker matches 1% of anonymized faces to the right person (solid_a31_p30; chance 1%); with 31% of faces missed by the detector, end-to-end re-ID is 32%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "solid",
+          "strength": 31.0,
+          "mode": "absolute",
+          "padding": 30
+        },
+        "scale": 1.0,
+        "attack_acc": 0.014000000000000002,
+        "attack_std": 0.0025495097567963926,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.9959370238699847,
+        "utility_detect": 0.0,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.31824915000000004
+      },
+      "detector_spec": {
+        "detector_type": "retinaface",
+        "conf_threshold": 0.79,
+        "padding": 30,
+        "blur_kernel": 31,
+        "blur_method": "solid",
+        "blur_strength": 31.0,
+        "blur_mode": "absolute"
+      }
+    },
+    {
+      "iteration": 9,
+      "duration_seconds": 49.11,
+      "point": {
+        "det": "haar_cascade",
+        "conf": 0.84,
+        "pad": 22,
+        "form": "gaussian_relative",
+        "strength": 149
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: Haar Cascade\nDetection confidence threshold: 0.84\nPadding around detected face: 22px\nBlur method: gaussian\nBlur strength: kernel 149% of face width\n",
+      "measured": {
+        "detection_model": "haar_cascade",
+        "faces_detected": 2,
+        "plates_detected": 18,
+        "privacy_score": 0.47716038598273236,
+        "utility_score": 0.004,
+        "recall": 0.4828,
+        "fnr": 0.5172,
+        "latency_ms": 53.33,
+        "images_tested": 30,
+        "issues": [
+          "51.7% of ground-truth faces missed on this iteration's 30-image sample (30/58)",
+          "Re-identification attacker matches 2% of anonymized faces to the right person (gaussian_r149_p22; chance 1%); with 52% of faces missed by the detector, end-to-end re-ID is 52%",
+          "Only 0% of anonymized faces are still detectable, so counting/tracking analytics on the output stream break"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 149.0,
+          "mode": "relative",
+          "padding": 22
+        },
+        "scale": 1.0,
+        "attack_acc": 0.0215,
+        "attack_std": 0.005385164807134504,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.9883189436262062,
+        "utility_detect": 0.004,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.5247356
+      },
+      "detector_spec": {
+        "detector_type": "haar_cascade",
+        "conf_threshold": 0.84,
+        "padding": 22,
+        "blur_kernel": 31,
+        "blur_method": "gaussian",
+        "blur_strength": 149.0,
+        "blur_mode": "relative"
+      }
+    },
+    {
+      "iteration": 10,
+      "duration_seconds": 42.77,
+      "point": {
+        "det": "haar_cascade",
+        "conf": 0.47,
+        "pad": 0,
+        "form": "gaussian_absolute",
+        "strength": 67
+      },
+      "config": "Privacy-Preserving Video Analytics Pipeline Configuration\nDetection Model: Haar Cascade\nDetection confidence threshold: 0.47\nPadding around detected face: 0px\nBlur method: gaussian\nBlur strength: Gaussian kernel size = 67\n",
+      "measured": {
+        "detection_model": "haar_cascade",
+        "faces_detected": 2,
+        "plates_detected": 18,
+        "privacy_score": 0.39060457084814637,
+        "utility_score": 0.844,
+        "recall": 0.4828,
+        "fnr": 0.5172,
+        "latency_ms": 54.15,
+        "images_tested": 30,
+        "issues": [
+          "51.7% of ground-truth faces missed on this iteration's 30-image sample (30/58)",
+          "Re-identification attacker matches 20% of anonymized faces to the right person (gaussian_a67_p0; chance 1%); with 52% of faces missed by the detector, end-to-end re-ID is 61%"
+        ]
+      },
+      "reid": {
+        "spec": {
+          "method": "gaussian",
+          "strength": 67.0,
+          "mode": "absolute",
+          "padding": 0
+        },
+        "scale": 1.0,
+        "attack_acc": 0.198,
+        "attack_std": 0.02585536694769579,
+        "attack_acc_oracle": null,
+        "chance": 0.01,
+        "privacy": 0.8090401218892839,
+        "utility_detect": 0.844,
+        "median_face_px": 96.0,
+        "n_faces": 500,
+        "n_identities": 100,
+        "end_to_end_reid": 0.6099498
+      },
+      "detector_spec": {
+        "detector_type": "haar_cascade",
+        "conf_threshold": 0.47,
+        "padding": 0,
+        "blur_kernel": 67,
+        "blur_method": "gaussian",
+        "blur_strength": 67.0,
+        "blur_mode": "absolute"
+      }
+    }
+  ]
+}
