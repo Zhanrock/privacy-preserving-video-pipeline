@@ -82,6 +82,18 @@ def describe(spec: dict) -> str:
     return s
 
 
+SPEC_KEYS = ("detector_type", "conf_threshold", "padding", "blur_method", "blur_strength", "blur_mode")
+
+
+def repeat_of(spec: dict, history: list):
+    """Index of the evaluated config with exactly this spec, or None. Solid fill ignores strength."""
+    keys = SPEC_KEYS if spec["blur_method"] != "solid" else SPEC_KEYS[:4]
+    for k, h in enumerate(history):
+        if all(h["spec"].get(x) == spec.get(x) for x in keys):
+            return k
+    return None
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--reid-gallery", type=Path, required=True)
@@ -91,6 +103,9 @@ def main() -> None:
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--model", default="claude-haiku-4-5-20251001")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--dedup", type=int, default=0,
+                    help="if a proposal repeats an evaluated config, say so and re-ask up to this many "
+                         "times before spending the evaluation (variant textgrad_compact_dedup)")
     args = ap.parse_args()
 
     import textgrad as tg
@@ -109,7 +124,7 @@ def main() -> None:
                       role_description="settings block of a face-anonymization pipeline. " + SPACE)
     opt = tg.TGD(parameters=[var], constraints=CONSTRAINTS)
 
-    results = {"method": "textgrad_compact", "reid_scale": args.reid_scale, "model": args.model,
+    results = {"method": "textgrad_compact_dedup" if args.dedup else "textgrad_compact", "reid_scale": args.reid_scale, "model": args.model,
                "temperature": args.temperature, "sample_size": args.sample_size, "iterations": []}
     history = []
     m = tgp.measure_real_performance(var.value, sample, reid=reid)  # initial, = random's iteration 0
@@ -121,16 +136,30 @@ def main() -> None:
             f"P x U {h['privacy_score'] * h['utility_score']:.2f}, detector recall {h['recall']:.2f}, "
             f"attacker accuracy {(h['reid'] or {}).get('attack_acc', float('nan')):.2f}"
             for k, h in enumerate(history))
-        loss = tg.TextLoss(eval_system_prompt=OBJECTIVE.format(space=SPACE, history=lines), engine=engine)(var)
-        opt.zero_grad()
-        loss.backward()
-        opt.step()
+        note, retries = "", 0
+        while True:
+            loss = tg.TextLoss(eval_system_prompt=OBJECTIVE.format(space=SPACE, history=lines) + note,
+                               engine=engine)(var)
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            if retries >= args.dedup:
+                break
+            k_dup = repeat_of(tgp.parse_config_to_detector_spec(var.value), history)
+            if k_dup is None:
+                break
+            retries += 1
+            h = history[k_dup]
+            note = (f"\n\nThe variable is a new proposal, NOT yet evaluated, and it is an exact repeat of "
+                    f"configuration {k_dup} above (P x U {h['privacy_score'] * h['utility_score']:.2f}). "
+                    f"Evaluating it again would waste the budget. Say which different setting values to "
+                    f"try instead; every proposal must differ from all configurations listed above.")
         m = tgp.measure_real_performance(var.value, sample, reid=reid)
         history.append(m)
         results["iterations"].append({
             "iteration": i + 1, "duration_seconds": round(time.time() - t0, 2),
             "config": var.value, "measured": {k: v for k, v in m.items() if k not in ("spec", "reid")},
-            "reid": m["reid"], "detector_spec": m["spec"],
+            "reid": m["reid"], "detector_spec": m["spec"], "dedup_retries": retries,
         })
         print(f"iter {i + 1}: {describe(m['spec'])} privacy={m['privacy_score']:.3f} "
               f"utility={m['utility_score']:.3f} api=${tgp.USAGE['usd']:.3f}", flush=True)

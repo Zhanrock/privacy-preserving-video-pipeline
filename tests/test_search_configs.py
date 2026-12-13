@@ -87,3 +87,31 @@ def test_opro_reply_parsing():
     block = op.extract_block(reply)
     assert block == tgc.INITIAL
     assert tgp.parse_config_to_detector_spec(block)["detector_type"] == "haar_cascade"
+
+
+# --- 2026-12-13: strength lines the LLM writes as "template = value" --------
+
+def _llm_block(strength_line, method):
+    return ("Privacy-Preserving Video Analytics Pipeline Configuration\n"
+            "Detection Model: YuNet\nDetection confidence threshold: 0.5\n"
+            f"Padding around detected face: 15px\nBlur method: {method}\n{strength_line}\n")
+
+
+def test_template_equals_value_forms_parse():
+    s = tgp.parse_config_to_detector_spec(_llm_block("Blur strength: N blocks across the face = 8", "pixelate"))
+    assert (s["blur_method"], s["blur_mode"], s["blur_strength"]) == ("pixelate", "relative", 8.0)
+    s = tgp.parse_config_to_detector_spec(_llm_block("Blur strength: kernel P% of face width = 70", "gaussian"))
+    assert (s["blur_method"], s["blur_mode"], s["blur_strength"]) == ("gaussian", "relative", 70.0)
+    s = tgp.parse_config_to_detector_spec(_llm_block("Block size: B px = 6", "pixelate"))
+    assert (s["blur_method"], s["blur_mode"], s["blur_strength"]) == ("pixelate", "absolute", 6.0)
+    s = tgp.parse_config_to_detector_spec(_llm_block("Blur strength: Gaussian kernel size = 71", "gaussian"))
+    assert (s["blur_method"], s["blur_mode"], s["blur_strength"]) == ("gaussian", "absolute", 71.0)
+
+
+def test_dedup_detects_exact_repeats_only():
+    import textgrad_compact as tgc
+    a = tgp.parse_config_to_detector_spec(_llm_block("Blur strength: Gaussian kernel size = 71", "gaussian"))
+    b = tgp.parse_config_to_detector_spec(_llm_block("Blur strength: Gaussian kernel size = 73", "gaussian"))
+    hist = [{"spec": b}, {"spec": a}]
+    assert tgc.repeat_of(dict(a), hist) == 1
+    assert tgc.repeat_of(dict(a), hist[:1]) is None

@@ -44,3 +44,34 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   startup trials, then TPE on P×U). New baselines only strengthen the comparison; scoring unchanged.
 - Estimated cost: 10 textgrad_compact × $0.126 + 10 opro × $0.40 (unknown, cap) = $5.26 upper bound;
   realistic ~$1.6 (opro is 1 call/step). Budget before: $3.53 of $14 spent ($2.78 untracked + $0.754 tracked).
+
+## 2026-12-13 — results of 2026-12-13-a (`results/2026-12-13-a/analysis.md`, `analysis.png`)
+- Best P×U, mean ± sd (median), 5 repeats:
+  - 29 px: textgrad_compact 0.667 ± 0.020 (0.673) vs random_matched 0.362 ± 0.169 (0.294), TPE 0.309 ± 0.187 (0.138),
+    random 0.490 ± 0.051 (0.486), OPRO 0.371 ± 0.000. Every textgrad repeat (worst 0.631) beats every random and OPRO
+    repeat; one-sided Mann–Whitney p ≤ 0.008 vs each. **Clear win, and the run-b search-space confound is gone.**
+  - 96 px: textgrad_compact 0.596 ± 0.182 (0.681) vs random_matched 0.477 ± 0.183 (0.589), TPE 0.325 ± 0.238 (0.142),
+    random 0.442 ± 0.117 (0.488), OPRO 0.655 ± 0.000. 4/5 repeats at 0.66–0.70, one stuck at 0.234
+    (RetinaFace + absolute pixelation, walked 7–15 px across a cliff and never tried a useful gaussian).
+    p = 0.047 vs random_matched, 0.065 vs OPRO, 0.071 vs random. **Better median, not yet established.**
+- OPRO (no gradient step) ties at 96 px but locks onto Haar at 29 px in all 5 repeats; its repeats are nearly
+  identical at T = 0.7, so its spread understates its variance.
+- **Parser bug:** a strength line written as the template plus a value (`N blocks across the face = 8`) was scored as
+  pixelate 25 px. 10/50 OPRO and 4/50 textgrad_compact evals here, and 5/60 textgrad_compact evals in run 2026-12-12-b
+  (all at 0.3; the run-b analysis said "no parser misreads", which was wrong). Only the LLM methods were hit (baseline
+  configs parse correctly), so it cost TextGrad evaluations and never favoured it.
+- Cost: textgrad_compact $0.121–0.132/job ($1.258), OPRO $0.0107/job ($0.107); run total $1.365.
+- Budget: $4.90 of $14 spent ($2.78 untracked + $2.12 tracked), $9.10 left.
+
+## 2026-12-13-b — parser fix, dedup variant, OPRO at T = 1.0, all baselines rerun
+- Fix: `parse_config_to_detector_spec` also reads `... blocks across the face = N` and `... % of face width = P`
+  (tests added; re-parsing every committed config changes exactly the 19 misread LLM evals and nothing else).
+  The scoring path changed, so every baseline is rerun in this plan.
+- Methods, 10 evals, 5 repeats, both scales (70 jobs): textgrad_compact (unchanged except the fix: does it hold up and
+  does the 96 px failure recur?); textgrad_compact_dedup (if a proposal exactly repeats an evaluated config, tell the
+  loop and re-ask up to 2 times before spending the evaluation; same evaluation budget; targets the 11/100 wasted
+  evals); opro (unchanged) and opro_t1 (T = 1.0, so the no-gradient ablation is not lost to low sampling diversity);
+  random, random_matched, tpe (unchanged, rerun). No grid search: at 10 evals a grid is a seeded subset of a lattice,
+  which is what `random` (coarse list) already is.
+- Estimated cost: 10 textgrad_compact × $0.126 + 10 dedup × $0.40 (unknown, cap) + 20 OPRO × $0.011 = $5.48 upper
+  bound, ~$2.8 realistic. $4.90 + $5.48 = $10.38 ≤ $14.

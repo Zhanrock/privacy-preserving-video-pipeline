@@ -75,6 +75,7 @@ def main() -> None:
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--model", default="claude-haiku-4-5-20251001")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--name", default="opro", help="method name in the result (e.g. opro_t1 for T = 1.0)")
     args = ap.parse_args()
 
     from privacy_pipeline.attacks.reid_eval import ReIDEvaluator
@@ -86,7 +87,7 @@ def main() -> None:
                          scale=args.reid_scale, oracle=False)
     sample = tgp._load_grounding_sample(args.sample_size, 42)
 
-    results = {"method": "opro", "reid_scale": args.reid_scale, "model": args.model,
+    results = {"method": args.name, "reid_scale": args.reid_scale, "model": args.model,
                "temperature": args.temperature, "sample_size": args.sample_size, "iterations": []}
     m = tgp.measure_real_performance(tgc.INITIAL, sample, reid=reid)  # initial, = random's iteration 0
     results["initial"] = {k: v for k, v in m.items() if k not in ("spec", "reid")}

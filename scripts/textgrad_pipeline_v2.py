@@ -469,8 +469,13 @@ def parse_config_to_detector_spec(config_text: str) -> dict:
     else:
         blur_method = "gaussian"
     blur_mode, blur_strength = "absolute", float(blur_kernel)
-    rel_match = re.search(r"(\d+(?:\.\d+)?)\s*blocks? across", c) or re.search(
-        r"(\d+(?:\.\d+)?)\s*%\s*of (?:the )?face width", c)
+    # The LLM loops sometimes copy the format template literally and append the
+    # value ("N blocks across the face = 8", "kernel P% of face width = 70");
+    # run 2026-12-13-a scored those as pixelate 25 px. Read the "= value" form too.
+    rel_match = (re.search(r"(\d+(?:\.\d+)?)\s*blocks? across", c)
+                 or re.search(r"blocks? across (?:the )?face\s*[=:]\s*(\d+(?:\.\d+)?)", c)
+                 or re.search(r"(\d+(?:\.\d+)?)\s*%\s*of (?:the )?face width", c)
+                 or re.search(r"%\s*of (?:the )?face width\s*[=:]\s*(\d+(?:\.\d+)?)", c))
     if rel_match:
         blur_mode, blur_strength = "relative", float(rel_match.group(1))
     elif blur_method == "pixelate":
