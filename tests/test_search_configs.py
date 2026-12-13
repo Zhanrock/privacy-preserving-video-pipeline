@@ -29,3 +29,61 @@ def test_every_baseline_config_round_trips():
                     if method != "solid":
                         assert s["blur_mode"] == mode
                         assert s["blur_strength"] == float(strength)
+
+
+# --- 2026-12-13: baselines over the LLM loops' own (continuous) space -------
+
+import random  # noqa: E402
+import types  # noqa: E402
+
+import pytest  # noqa: E402
+
+import search_space as sp  # noqa: E402
+
+
+def _check_round_trip(p):
+    s = tgp.parse_config_to_detector_spec(sp.text(p))
+    m, mode = sp.form_of(p["form"])
+    assert s["detector_type"] == p["det"]
+    assert s["conf_threshold"] == p["conf"]
+    assert s["padding"] == p["pad"]
+    assert s["blur_method"] == m
+    if m != "solid":
+        assert s["blur_mode"] == mode
+        assert s["blur_strength"] == float(p["strength"])
+        lo, hi = sp.FORMS[(m, mode)]
+        assert lo <= p["strength"] <= hi
+        if p["form"] == "gaussian_absolute":
+            assert p["strength"] % 2 == 1
+
+
+def test_matched_space_samples_round_trip():
+    rng = random.Random(0)
+    for _ in range(2000):
+        _check_round_trip(sp.sample(rng))
+    _check_round_trip(sp.INITIAL)
+
+
+def test_tpe_proposes_valid_points(monkeypatch):
+    pytest.importorskip("optuna")
+    import search_baselines as sb
+
+    def fake_score(p):
+        _check_round_trip(p)
+        return {"privacy_score": 0.5, "utility_score": p["pad"] / 30, "spec": {}, "reid": None}
+
+    res = {"iterations": []}
+    monkeypatch.setattr(sb, "record", lambda results, i, p, m, t0: results["iterations"].append(p))
+    sb.run_tpe(types.SimpleNamespace(seed=0, evals=12), fake_score, res,
+               {"privacy_score": 0.1, "utility_score": 0.9})
+    assert len(res["iterations"]) == 12
+
+
+def test_opro_reply_parsing():
+    import opro_search as op
+    import textgrad_compact as tgc
+
+    reply = "Here you go:\n```\n" + tgc.INITIAL + "```\nThis should help."
+    block = op.extract_block(reply)
+    assert block == tgc.INITIAL
+    assert tgp.parse_config_to_detector_spec(block)["detector_type"] == "haar_cascade"

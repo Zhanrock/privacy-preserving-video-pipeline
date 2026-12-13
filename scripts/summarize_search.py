@@ -85,7 +85,8 @@ def main() -> None:
     scales = sorted({s for _, s in curves})
     fig, axes = plt.subplots(1, len(scales), figsize=(5 * len(scales), 3.5), squeeze=False)
     for ax, s in zip(axes[0], scales):
-        for method, color in (("textgrad", "#d9822b"), ("textgrad_compact", "#2a6fdb"), ("random", "#888888")):
+        for method, color in (("textgrad", "#d9822b"), ("textgrad_compact", "#2a6fdb"), ("opro", "#7b3fbf"),
+                              ("random", "#888888"), ("random_matched", "#444444"), ("tpe", "#2ca02c")):
             if (method, s) not in curves:
                 continue
             hv = curves[(method, s)]

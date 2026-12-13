@@ -25,3 +25,22 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   vs plain LLM proposal (OPRO-style), a dedup rule so the loop never re-evaluates a config.
 - Added 2026-12-12: per-job API cap (PRIVGRAD_MAX_USD, default $0.25) and api_usage in every TextGrad result; total budget in experiments/budget.json ($4, account had ~$5).
 - 2026-12-12 22:47: balance $12.22 after a $10 top-up, so run a cost ~$2.78 (~$0.46 per original TextGrad job). Budget raised to $14 total (keeps ~$1 margin); per-job cap raised to $0.40 so a job is not cut off mid-run.
+
+## 2026-12-13 — analysis of 2026-12-12-b (`results/2026-12-12-b/analysis.md`, `analysis.png`)
+- No parser misreads; TextGrad never picks Haar (random spends 14/30 evals per scale on it, 16/30 on recall < 0.5).
+- **Confound:** 5 of the 6 best TextGrad configs use a blur strength random search cannot draw
+  (its list has no pixelate block < 8 px, kernels only 15/31/45/75/101/151 px, 30/50/75/100% of face).
+  At 29 px faces the sweet spot (pixelate 4–5 px, gaussian 21–25 px) is outside random's list, so the
+  0.3 win may be search space, not search strategy. At 1.0 one repeat's best (RetinaFace, gaussian 75%) is in the list.
+- 8/60 TextGrad evals repeat an earlier config exactly. All 12 jobs finished; $0.121–0.128 per TextGrad job.
+
+## 2026-12-13-a — confirmation with fair baselines + the gradient ablation
+- Methods, 10 evals, 5 repeats, both scales (50 jobs): textgrad_compact (unchanged, to confirm);
+  opro (scripts/opro_search.py: one LLM call per step proposing the next config from the same
+  objective and score history sorted worst-to-best, no critique/gradient; tests whether the textual
+  gradient matters); random (unchanged coarse list, continuity); random_matched and tpe
+  (scripts/search_baselines.py: uniform random and Optuna TPE over exactly the ranges textgrad_compact
+  may write, scripts/search_space.py; TPE gets the shared initial config as a known trial, 3 random
+  startup trials, then TPE on P×U). New baselines only strengthen the comparison; scoring unchanged.
+- Estimated cost: 10 textgrad_compact × $0.126 + 10 opro × $0.40 (unknown, cap) = $5.26 upper bound;
+  realistic ~$1.6 (opro is 1 call/step). Budget before: $3.53 of $14 spent ($2.78 untracked + $0.754 tracked).
