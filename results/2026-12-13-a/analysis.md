@@ -60,7 +60,7 @@ Mann–Whitney U p-value for "textgrad_compact > method", n = 5 vs 5):
   pixelation with absolute blocks and walked 7–15 px: 7 px keeps utility (0.92) but leaks
   (privacy 0.12), 10 px already kills utility (0.09). The cliff sits between 8 and 9 px and the loop
   never tried gaussian blur at a useful strength (one gaussian at 20% of face width, far too weak).
-  It also re-evaluated pixelate 8 px three times. A stuck-basin failure, not a parser or API failure.
+  It also evaluated pixelate 8 px (padding 15) twice. A stuck-basin failure, not a parser or API failure.
 - **Repeats.** textgrad_compact re-evaluated an earlier config 11 times in 100 evaluations
   (0–2 per job); OPRO 10 times (1–2 per job). Every repeat is a wasted evaluation.
 - **Converged settings.** 96 px: gaussian 73 px (YuNet) or 70–76% of face width (YuNet/RetinaFace),
