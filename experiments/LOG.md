@@ -75,3 +75,4 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   which is what `random` (coarse list) already is.
 - Estimated cost: 10 textgrad_compact × $0.126 + 10 dedup × $0.40 (unknown, cap) + 20 OPRO × $0.011 = $5.48 upper
   bound, ~$2.8 realistic. $4.90 + $5.48 = $10.38 ≤ $14.
+- 2026-12-14: total budget lowered from $14 to $12.5; $1.5 moved to the release-gate experiments in Zhanrock/mlops-safety-metric-pipeline (same API account).
