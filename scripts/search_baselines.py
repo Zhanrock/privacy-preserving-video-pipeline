@@ -83,15 +83,18 @@ def run_tpe(args, score, results, initial_m):
         p["conf"] = round(p["conf"], 2)
         return p
 
-    ini = sp.INITIAL
-    name, dist = strength_param(ini["form"])
+    ini = sp.start_point(args.start_seed)
+    params = {"det": ini["det"], "conf": ini["conf"], "pad": ini["pad"], "form": ini["form"]}
+    dists = {"det": CategoricalDistribution(sp.DETECTORS),
+             "conf": FloatDistribution(*sp.CONF_RANGE, step=0.01),
+             "pad": IntDistribution(*sp.PAD_RANGE),
+             "form": CategoricalDistribution(sp.FORM_NAMES)}
+    if ini["form"] != "solid_absolute":
+        name, dist = strength_param(ini["form"])
+        params[name] = (ini["strength"] - 1) // 2 if ini["form"] == "gaussian_absolute" else ini["strength"]
+        dists[name] = dist
     study.add_trial(optuna.trial.create_trial(
-        params={"det": ini["det"], "conf": ini["conf"], "pad": ini["pad"], "form": ini["form"],
-                name: (ini["strength"] - 1) // 2},
-        distributions={"det": CategoricalDistribution(sp.DETECTORS),
-                       "conf": FloatDistribution(*sp.CONF_RANGE, step=0.01),
-                       "pad": IntDistribution(*sp.PAD_RANGE),
-                       "form": CategoricalDistribution(sp.FORM_NAMES), name: dist},
+        params=params, distributions=dists,
         value=initial_m["privacy_score"] * initial_m["utility_score"]))
     for i in range(args.evals):
         t0 = time.time()
@@ -109,6 +112,8 @@ def main() -> None:
     ap.add_argument("--reid-scale", type=float, default=1.0)
     ap.add_argument("--evals", type=int, default=10)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--start-seed", type=int, default=None,
+                    help="start from search_space.start_point(seed) instead of the shared INITIAL")
     ap.add_argument("--sample-size", type=int, default=40)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -122,8 +127,9 @@ def main() -> None:
     def score(p):
         return tgp.measure_real_performance(sp.text(p), sample, reid=reid)
 
-    initial_m = score(sp.INITIAL)
-    results = {"method": args.method, "seed": args.seed, "reid_scale": args.reid_scale,
+    initial_m = score(sp.start_point(args.start_seed))
+    results = {"method": args.method, "seed": args.seed, "start_seed": args.start_seed,
+               "reid_scale": args.reid_scale,
                "sample_size": args.sample_size,
                "initial": {k: v for k, v in initial_m.items() if k not in ("spec", "reid")},
                "iterations": []}

@@ -33,6 +33,7 @@ for _p in (str(REPO_ROOT / "src"), str(Path(__file__).resolve().parent)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import search_space as sp  # noqa: E402
 import textgrad_compact as tgc  # noqa: E402
 import textgrad_pipeline_v2 as tgp  # noqa: E402
 
@@ -76,7 +77,13 @@ def main() -> None:
     ap.add_argument("--model", default="claude-haiku-4-5-20251001")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--name", default="opro", help="method name in the result (e.g. opro_t1 for T = 1.0)")
+    ap.add_argument("--start-seed", type=int, default=None,
+                    help="start from search_space.start_point(seed) instead of the shared INITIAL")
+    ap.add_argument("--dedup", type=int, default=0,
+                    help="if a proposal repeats an evaluated config, say so and re-ask up to this many times "
+                         "before spending the evaluation (variant opro_dedup; same rule as textgrad_compact_dedup)")
     args = ap.parse_args()
+    start = tgc.INITIAL if args.start_seed is None else sp.text(sp.start_point(args.start_seed))
 
     from privacy_pipeline.attacks.reid_eval import ReIDEvaluator
 
@@ -89,7 +96,8 @@ def main() -> None:
 
     results = {"method": args.name, "reid_scale": args.reid_scale, "model": args.model,
                "temperature": args.temperature, "sample_size": args.sample_size, "iterations": []}
-    m = tgp.measure_real_performance(tgc.INITIAL, sample, reid=reid)  # initial, = random's iteration 0
+    m = tgp.measure_real_performance(start, sample, reid=reid)  # initial, = random's iteration 0
+    results["start_seed"] = args.start_seed
     results["initial"] = {k: v for k, v in m.items() if k not in ("spec", "reid")}
     history = [m]
     for i in range(args.iterations):
@@ -100,16 +108,31 @@ def main() -> None:
             f"P x U {h['privacy_score'] * h['utility_score']:.2f}, detector recall {h['recall']:.2f}, "
             f"attacker accuracy {(h['reid'] or {}).get('attack_acc', float('nan')):.2f}"
             for h in ranked)
+        # The format example stays the shared INITIAL text: it only shows the wording, and keeping
+        # it fixed means a random start changes the history, not the template.
         prompt = PROMPT.format(space=tgc.SPACE, history=lines, example=tgc.INITIAL.strip())
-        reply = engine._create(prompt, system_prompt="You are an optimizer. Reply with the configuration block only.",
-                               max_tokens=400)
-        config = extract_block(reply)
+        note, retries = "", 0
+        while True:
+            reply = engine._create(prompt + note,
+                                   system_prompt="You are an optimizer. Reply with the configuration block only.",
+                                   max_tokens=400)
+            config = extract_block(reply)
+            if retries >= args.dedup:
+                break
+            k_dup = tgc.repeat_of(tgp.parse_config_to_detector_spec(config), history)
+            if k_dup is None:
+                break
+            retries += 1
+            h = history[k_dup]
+            note = (f"\n\nYour previous answer was:\n{config}\nThat configuration was already evaluated "
+                    f"(P x U {h['privacy_score'] * h['utility_score']:.2f}); evaluating it again would waste "
+                    f"the budget. Propose a configuration that differs from every one listed above.\n\n")
         m = tgp.measure_real_performance(config, sample, reid=reid)
         history.append(m)
         results["iterations"].append({
             "iteration": i + 1, "duration_seconds": round(time.time() - t0, 2), "reply": reply,
             "config": config, "measured": {k: v for k, v in m.items() if k not in ("spec", "reid")},
-            "reid": m["reid"], "detector_spec": m["spec"],
+            "reid": m["reid"], "detector_spec": m["spec"], "dedup_retries": retries,
         })
         print(f"iter {i + 1}: {tgc.describe(m['spec'])} privacy={m['privacy_score']:.3f} "
               f"utility={m['utility_score']:.3f} api=${tgp.USAGE['usd']:.3f}", flush=True)

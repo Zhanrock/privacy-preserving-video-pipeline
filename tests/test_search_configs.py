@@ -115,3 +115,40 @@ def test_dedup_detects_exact_repeats_only():
     hist = [{"spec": b}, {"spec": a}]
     assert tgc.repeat_of(dict(a), hist) == 1
     assert tgc.repeat_of(dict(a), hist[:1]) is None
+
+
+# --- 2026-12-14: bare "template value" form; seeded random starts ------------
+
+def test_template_bare_value_forms_parse():
+    # run 2026-12-13-b, textgrad_compact x1 r0 step 3 was scored as pixelate 25 px
+    s = tgp.parse_config_to_detector_spec(_llm_block("Blur strength: N blocks across the face 6", "pixelate"))
+    assert (s["blur_method"], s["blur_mode"], s["blur_strength"]) == ("pixelate", "relative", 6.0)
+    s = tgp.parse_config_to_detector_spec(_llm_block("Blur strength: kernel P% of face width 70", "gaussian"))
+    assert (s["blur_method"], s["blur_mode"], s["blur_strength"]) == ("gaussian", "relative", 70.0)
+
+
+def test_start_point_is_seeded_shared_and_parses():
+    import search_space as sp
+    assert sp.start_point(None) == sp.INITIAL
+    for seed in range(2000, 2020):
+        p = sp.start_point(seed)
+        assert p == sp.start_point(seed)          # same start for every method of a repeat
+        assert p["form"] != "solid_absolute"
+        s = tgp.parse_config_to_detector_spec(sp.text(p))
+        assert s["blur_method"] == sp.form_of(p["form"])[0]
+        assert s["blur_mode"] == sp.form_of(p["form"])[1]
+        assert s["blur_strength"] == float(p["strength"])
+        assert s["padding"] == p["pad"] and s["conf_threshold"] == p["conf"]
+
+
+def test_baseline_configs_unchanged_by_parser_fix():
+    # every config text the free baselines can write parses as before (no "N" after "across the face")
+    import random
+    import search_space as sp
+    rng = random.Random(0)
+    for _ in range(500):
+        p = sp.sample(rng)
+        s = tgp.parse_config_to_detector_spec(sp.text(p))
+        assert s["blur_method"] == sp.form_of(p["form"])[0]
+        if p["form"] != "solid_absolute":
+            assert s["blur_strength"] == float(p["strength"])

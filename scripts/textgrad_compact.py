@@ -33,6 +33,7 @@ for _p in (str(REPO_ROOT / "src"), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, _p)
 
 import random_search_baseline as rsb  # noqa: E402
+import search_space as sp  # noqa: E402
 import textgrad_pipeline_v2 as tgp  # noqa: E402
 
 INITIAL = rsb.config_text("haar_cascade", 0.6, 10, "gaussian", "absolute", 31)
@@ -106,7 +107,10 @@ def main() -> None:
     ap.add_argument("--dedup", type=int, default=0,
                     help="if a proposal repeats an evaluated config, say so and re-ask up to this many "
                          "times before spending the evaluation (variant textgrad_compact_dedup)")
+    ap.add_argument("--start-seed", type=int, default=None,
+                    help="start from search_space.start_point(seed) instead of the shared INITIAL")
     args = ap.parse_args()
+    start = INITIAL if args.start_seed is None else sp.text(sp.start_point(args.start_seed))
 
     import textgrad as tg
     from privacy_pipeline.attacks.reid_eval import ReIDEvaluator
@@ -120,7 +124,7 @@ def main() -> None:
                          scale=args.reid_scale, oracle=False)
     sample = tgp._load_grounding_sample(args.sample_size, 42)
 
-    var = tg.Variable(INITIAL, requires_grad=True,
+    var = tg.Variable(start, requires_grad=True,
                       role_description="settings block of a face-anonymization pipeline. " + SPACE)
     opt = tg.TGD(parameters=[var], constraints=CONSTRAINTS)
 
@@ -129,6 +133,8 @@ def main() -> None:
     history = []
     m = tgp.measure_real_performance(var.value, sample, reid=reid)  # initial, = random's iteration 0
     history.append(m)
+    results["start_seed"] = args.start_seed
+    results["initial"] = {k: v for k, v in m.items() if k not in ("spec", "reid")}
     for i in range(args.iterations):
         t0 = time.time()
         lines = "\n".join(

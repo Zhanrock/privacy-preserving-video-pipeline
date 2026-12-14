@@ -56,3 +56,19 @@ def sample(rng: random.Random) -> dict:
 
 
 INITIAL = {"det": "haar_cascade", "conf": 0.6, "pad": 10, "form": "gaussian_absolute", "strength": 31}
+
+
+def start_point(seed):
+    """Starting configuration of a search. None: the shared INITIAL (runs up to 2026-12-13-b).
+    An integer: a uniform draw from the space with that seed, identical for every method, so a
+    plan's repeat r can start every method from the same random point (added 2026-12-14: OPRO
+    is near-deterministic from a fixed start, so its repeats had no real variance).
+    Solid fill is skipped as a start: its config text has no strength line, and the TextGrad
+    variable keeps the start's line layout, so a solid start would handicap that one method."""
+    if seed is None:
+        return dict(INITIAL)
+    rng = random.Random(seed)
+    while True:
+        p = sample(rng)
+        if p["form"] != "solid_absolute":
+            return p

@@ -46,6 +46,7 @@ def main() -> None:
 
     runs = defaultdict(list)  # (method, scale) -> list of point lists
     initial = {}
+    own_start = set()
     for f in sorted(args.dir.glob("*.json")):
         r = json.loads(f.read_text())
         if "iterations" not in r or not r["iterations"]:
@@ -58,13 +59,18 @@ def main() -> None:
         else:
             reid = r["iterations"][0].get("reid") or {}
             scale = r.get("reid_scale", reid.get("scale", 1.0))
-            runs[(r.get("method", "textgrad"), scale)].append(points(r))
+            pts = points(r)
+            if r.get("start_seed") is not None:  # own random start (plans from 2026-12-14): prepend it
+                ini = r["initial"]
+                pts = [(ini["privacy_score"], ini["utility_score"])] + pts
+                own_start.add(r.get("method", "textgrad"))
+            runs[(r.get("method", "textgrad"), scale)].append(pts)
 
     lines = ["| scale | method | runs | evals | best P×U (mean ± sd) | hypervolume (mean ± sd) |",
              "|---|---|---|---|---|---|"]
     curves = {}
     for (method, scale), all_pts in sorted(runs.items(), key=lambda kv: (kv[0][1], kv[0][0])):
-        if method != "random" and scale in initial:
+        if method != "random" and method not in own_start and scale in initial:
             all_pts = [[initial[scale]] + p for p in all_pts]
         k = min(len(p) for p in all_pts)
         bp = np.array([[max(a * b for a, b in p[:i + 1]) for i in range(k)] for p in all_pts])

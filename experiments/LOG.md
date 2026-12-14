@@ -76,3 +76,40 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
 - Estimated cost: 10 textgrad_compact × $0.126 + 10 dedup × $0.40 (unknown, cap) + 20 OPRO × $0.011 = $5.48 upper
   bound, ~$2.8 realistic. $4.90 + $5.48 = $10.38 ≤ $14.
 - 2026-12-14: total budget lowered from $14 to $12.5; $1.5 moved to the release-gate experiments in Zhanrock/mlops-safety-metric-pipeline (same API account).
+
+## 2026-12-14 — results of 2026-12-13-b (`results/2026-12-13-b/analysis.md`, `analysis.png`)
+- Best P×U, mean ± sd (median), 5 repeats; p = one-sided Mann–Whitney, textgrad_compact_dedup greater:
+  - 96 px: dedup 0.676 ± 0.024 (0.679), textgrad_compact 0.652 ± 0.018, OPRO 0.657 ± 0.004 (p 0.10),
+    OPRO T 1.0 0.657 ± 0.006 (p 0.10), random_matched 0.477 (p 0.008), TPE 0.325 (p 0.004), random 0.442 (p 0.004).
+  - 29 px: dedup 0.698 ± 0.045 (0.711), textgrad_compact 0.665 ± 0.031, OPRO 0.638 ± 0.018 (p 0.018),
+    OPRO T 1.0 0.643 ± 0.020 (p 0.028), random_matched 0.362 (p 0.018), TPE 0.269 (p 0.018), random 0.490 (p 0.006).
+- **LLM-guided search beats random and TPE at both face sizes; the 96 px failure of run a did not recur**
+  (10/10 TextGrad repeats at 0.630–0.710). Free baselines reproduced run a exactly.
+- **Gradient vs plain LLM proposer: tie at 96 px, modest edge at 29 px**, but OPRO is near-deterministic even at
+  T = 1.0 (same first proposal in 5/5 repeats, 2–4 distinct configs per later step), so its sd and the p-values
+  against it overstate the evidence.
+- **Run a's "OPRO locks onto Haar at 29 px" was a parser artefact** (its misread first step); with the fix OPRO used
+  Haar 0 times. The paper's claim that the gradient step matters on small faces is withdrawn (fixed on paper/draft).
+- Dedup fired 2× at 96 px, 10× at 29 px; it removes repeats (1 vs 11 per 100 evals) and costs ~$0.02/job more;
+  dedup vs no dedup not distinguishable (p 0.075 / 0.15).
+- OPRO is faster early (mean best 0.64 after 5 evals at both scales vs 0.47–0.59 for TextGrad), TextGrad better by eval 10.
+- One more parser misread: `N blocks across the face 6` (no `=`) scored as pixelate 25 px (textgrad_compact x1 r0 step 3).
+  1/200 LLM evals; re-parsing every committed config with the new regex changes exactly the 20 known misreads
+  (5 in 12-b, 14 in 13-a, 1 in 13-b), all LLM evals, no baseline config.
+- Cost $2.931: textgrad_compact $0.123–0.135/job, dedup $0.124–0.208 (mean $0.143), OPRO $0.011.
+- Budget: $7.83 of $12.50 spent ($2.78 untracked + $5.05 tracked), $4.67 left.
+
+## 2026-12-14-a — random starts, OPRO with the same no-repeat rule, 5 new repeats
+- Every method of repeat r starts from the same seeded random configuration (`search_space.start_point(2000 + r)`,
+  uniform over the shared space, solid fill excluded because its text has no strength line), instead of the shared
+  Haar/gaussian-31 start. Why: OPRO is near-deterministic from a fixed start, so its repeats were not independent;
+  random starts give every method real between-repeat variance and test robustness to the start. Free baselines use
+  new seeds (`seed_offset` 5), so these are 5 new repeats for them too.
+- Methods (10 evals, 5 repeats, both scales, 50 jobs): textgrad_compact_dedup; opro (unchanged); opro_dedup (same
+  re-ask-on-repeat rule as TextGrad, so the gradient ablation is not confounded with dedup; per-job cap $0.06 in
+  run_one.sh); random_matched, tpe. Coarse `random` dropped: it searches a different (coarse) space, is superseded by
+  random_matched, and its script cannot take the random start.
+- Parser accepts `... across the face N` without `=`; scoring path changed, so all baselines are rerun in this plan.
+  `summarize_search.py` prepends each run's own start when `start_seed` is set (old summaries unchanged, checked on 13-b).
+- Estimated cost: 10 dedup × $0.143 + 10 opro × $0.011 + 10 opro_dedup × $0.06 (cap; realistic ~$0.015) = $2.14
+  upper bound, ~$1.7 realistic. $7.83 + $2.14 = $9.97 ≤ $12.50.
