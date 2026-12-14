@@ -139,3 +139,16 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
 - No errors, no cap stops, no parser misreads. Cost $1.567 (textgrad_compact_dedup $1.334, $0.120–0.159/job; opro $0.109;
   opro_dedup $0.124, $0.011–0.015/job).
 - Budget: $9.40 of $12.50 spent ($2.78 untracked + $6.62 tracked), $3.10 left.
+
+## 2026-12-14-b — confirm the LLM proposer with 10 repeats per scale; add a Latin hypercube baseline
+- Methods (10 evals, 10 repeats, both scales, 80 jobs, random starts `start_point(2100 + r)`, new baseline seeds via
+  `seed_offset` 100): opro_dedup (the winner of 14-a, unchanged); random_matched and tpe (unchanged); **lhs** (new,
+  `scripts/search_baselines.py`): a seeded Latin hypercube over the same five knobs, the space-filling, grid-like
+  baseline the January venue condition asks for (at 10 evals a factorial grid cannot give most knobs more than one
+  level). Scoring, data and budget unchanged; every baseline is in the plan anyway.
+- textgrad_compact_dedup is not rerun: at ~$0.14/job, 20 more jobs would take most of the remaining budget, and 14-a
+  already measured it under the identical protocol (5 repeats per scale). It stays in the paper as the ablation.
+- Why: 14-a gives opro_dedup 5 repeats per scale; 10 independent starts per scale tests whether its 96 px edge over
+  TPE (p 0.075 at n = 5) is real, and lhs closes the "grid search" baseline gap.
+- Estimated cost: 20 opro_dedup × $0.0124 (mean in 14-a) = $0.25; upper bound 20 × $0.06 cap = $1.20.
+  $9.40 + $1.20 = $10.60 ≤ $12.50.

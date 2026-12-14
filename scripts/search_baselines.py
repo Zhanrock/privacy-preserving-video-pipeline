@@ -6,6 +6,13 @@ Called by experiments/run_one.sh (methods "random_matched" and "tpe").
   random_matched  uniform random search over search_space (the exact ranges
                   textgrad_compact may write), not the coarse list of
                   random_search_baseline.py
+  lhs             Latin hypercube design over the same space (the space-filling,
+                  grid-like baseline: at 10 evaluations a factorial grid over five
+                  knobs cannot have more than one level for most knobs, so a
+                  stratified design is the fair "grid"). Each of the five knobs
+                  (detector, conf, padding, form, strength-within-form) is cut into
+                  --evals strata and every stratum is used exactly once. Added
+                  2026-12-14 for plan 2026-12-14-b.
   tpe             Optuna's TPE sampler over the same space, maximizing
                   privacy x utility (the objective textgrad_compact is given).
                   The shared initial config is fed in as a known trial, as the
@@ -52,6 +59,37 @@ def run_random(args, score, results):
     for i in range(args.evals):
         t0 = time.time()
         p = sp.sample(rng)
+        record(results, i + 1, p, score(p), t0)
+
+
+def lhs_points(n, seed):
+    """n points of a Latin hypercube over search_space, seeded. Pure numpy-free Python so the
+    runner needs nothing new. Categorical knobs map a stratified u in [0, 1) to floor(u * k)."""
+    rng = random.Random(5000 + seed)
+    cols = []
+    for _ in range(5):
+        perm = list(range(n))
+        rng.shuffle(perm)
+        cols.append([(perm[i] + rng.random()) / n for i in range(n)])
+    pts = []
+    for i in range(n):
+        u_det, u_conf, u_pad, u_form, u_s = (c[i] for c in cols)
+        form = sp.FORM_NAMES[min(int(u_form * len(sp.FORM_NAMES)), len(sp.FORM_NAMES) - 1)]
+        lo, hi = sp.FORMS[sp.form_of(form)]
+        s = lo + min(int(u_s * (hi - lo + 1)), hi - lo)
+        if form == "gaussian_absolute" and s % 2 == 0:
+            s += 1 if s < hi else -1
+        pts.append({"det": sp.DETECTORS[min(int(u_det * len(sp.DETECTORS)), len(sp.DETECTORS) - 1)],
+                    "conf": round(sp.CONF_RANGE[0] + u_conf * (sp.CONF_RANGE[1] - sp.CONF_RANGE[0]), 2),
+                    "pad": sp.PAD_RANGE[0] + min(int(u_pad * (sp.PAD_RANGE[1] - sp.PAD_RANGE[0] + 1)),
+                                                 sp.PAD_RANGE[1] - sp.PAD_RANGE[0]),
+                    "form": form, "strength": s})
+    return pts
+
+
+def run_lhs(args, score, results):
+    for i, p in enumerate(lhs_points(args.evals, args.seed)):
+        t0 = time.time()
         record(results, i + 1, p, score(p), t0)
 
 
@@ -107,7 +145,7 @@ def run_tpe(args, score, results, initial_m):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--method", choices=["random_matched", "tpe"], required=True)
+    ap.add_argument("--method", choices=["random_matched", "tpe", "lhs"], required=True)
     ap.add_argument("--reid-gallery", type=Path, required=True)
     ap.add_argument("--reid-scale", type=float, default=1.0)
     ap.add_argument("--evals", type=int, default=10)
@@ -135,6 +173,8 @@ def main() -> None:
                "iterations": []}
     if args.method == "random_matched":
         run_random(args, score, results)
+    elif args.method == "lhs":
+        run_lhs(args, score, results)
     else:
         run_tpe(args, score, results, initial_m)
     args.out.parent.mkdir(parents=True, exist_ok=True)

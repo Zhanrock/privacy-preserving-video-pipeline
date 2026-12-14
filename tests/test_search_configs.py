@@ -152,3 +152,17 @@ def test_baseline_configs_unchanged_by_parser_fix():
         assert s["blur_method"] == sp.form_of(p["form"])[0]
         if p["form"] != "solid_absolute":
             assert s["blur_strength"] == float(p["strength"])
+
+
+def test_lhs_points_valid_stratified_and_seeded():
+    import search_baselines as sb
+    for seed in range(20):
+        pts = sb.lhs_points(10, seed)
+        assert len(pts) == 10
+        for p in pts:
+            _check_round_trip(p)
+        assert len({p["form"] for p in pts}) == len(sp.FORM_NAMES)   # 10 strata over 5 forms: each twice
+        assert len({p["det"] for p in pts}) == len(sp.DETECTORS)
+        assert len({int((p["conf"] - 0.3) / 0.06 - 1e-9) for p in pts}) >= 9  # one conf per stratum (rounding)
+    assert sb.lhs_points(10, 3) == sb.lhs_points(10, 3)
+    assert sb.lhs_points(10, 3) != sb.lhs_points(10, 4)

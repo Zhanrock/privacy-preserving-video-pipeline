@@ -20,7 +20,7 @@ case $M in
   opro)             python scripts/opro_search.py --iterations $EVALS $G --temperature $TEMP $START --out $O/$TAG.json ;;
   opro_t1)          python scripts/opro_search.py --iterations $EVALS $G --temperature 1.0 --name opro_t1 $START --out $O/$TAG.json ;;
   opro_dedup)       PRIVGRAD_MAX_USD=${PRIVGRAD_MAX_USD_OPRO:-0.06} python scripts/opro_search.py --iterations $EVALS $G --temperature $TEMP --dedup 2 --name opro_dedup $START --out $O/$TAG.json ;;
-  random_matched|tpe) python scripts/search_baselines.py --method $M --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
+  random_matched|tpe|lhs) python scripts/search_baselines.py --method $M --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
   *) echo "unknown method $M"; exit 2 ;;
 esac
 test -f $O/$TAG.json
