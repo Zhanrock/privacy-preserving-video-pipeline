@@ -117,3 +117,25 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   start only makes `search_baselines.run_tpe` default `start_seed` to None when a caller's args lack it (an existing
   unit test builds args by hand); run_one.sh always passes the argparse value, so the experiment's behaviour is the
   same whichever of the two commits a job checked out.
+
+## 2026-12-14 — results of 2026-12-14-a (`results/2026-12-14-a/analysis.md`, `analysis.png`)
+- Best P×U, mean ± sd (median), 5 repeats, every method of repeat r from the same random start; p = one-sided
+  Mann–Whitney, opro_dedup greater:
+  - 96 px: opro_dedup 0.650 ± 0.018 (0.655), opro 0.642 ± 0.011, textgrad_compact_dedup 0.454 ± 0.219 (0.329, p 0.73),
+    TPE 0.539 ± 0.174 (p 0.075), random_matched 0.442 ± 0.236 (p 0.008).
+  - 29 px: opro_dedup 0.710 ± 0.038 (0.711), opro 0.704 ± 0.015, textgrad_compact_dedup 0.622 ± 0.078 (p 0.047),
+    TPE 0.529 ± 0.100 (p 0.006), random_matched 0.522 ± 0.172 (p 0.006).
+  - Paired by start (10 pairs, Wilcoxon): opro_dedup beats textgrad_compact_dedup 8/10 (p 0.007), TPE 9/10 (p 0.002),
+    random_matched 10/10 (p 0.001).
+- **The plain LLM proposer is robust to the start; the textual-gradient loop is not.** OPRO reaches 0.63–0.75 in all
+  20 jobs. TextGrad fails at 96 px in 3/5 repeats (0.24–0.33): it oscillates across the detectability cliff with
+  pixelation (and mixes up "N blocks across the face" with "N px blocks", whose strengths run in opposite directions),
+  keeps the start's RetinaFace for all 10 evals in r3/r4, and never tries the gaussian 65–75 % band that every OPRO
+  repeat finds. Run 13-b's TextGrad ≥ OPRO result came from the shared Haar start and does not survive random starts.
+- **Claim change:** the supported claim is an LLM proposer with score history (agentic search loop) beating random
+  search and TPE at equal budget; the TextGrad critique/gradient step is an ablation that hurts robustness.
+  The "TextGrad beats random" stop rule is not triggered (an LLM variant clearly beats random), but further TextGrad
+  tweaks are not the priority.
+- No errors, no cap stops, no parser misreads. Cost $1.567 (textgrad_compact_dedup $1.334, $0.120–0.159/job; opro $0.109;
+  opro_dedup $0.124, $0.011–0.015/job).
+- Budget: $9.40 of $12.50 spent ($2.78 untracked + $6.62 tracked), $3.10 left.
