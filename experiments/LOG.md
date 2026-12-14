@@ -113,3 +113,7 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   `summarize_search.py` prepends each run's own start when `start_seed` is set (old summaries unchanged, checked on 13-b).
 - Estimated cost: 10 dedup × $0.143 + 10 opro × $0.011 + 10 opro_dedup × $0.06 (cap; realistic ~$0.015) = $2.14
   upper bound, ~$1.7 realistic. $7.83 + $2.14 = $9.97 ≤ $12.50.
+- 2026-12-14 00:2x UTC: the workflow claimed this plan at 00:19 on the first push. A follow-up commit pushed after the
+  start only makes `search_baselines.run_tpe` default `start_seed` to None when a caller's args lack it (an existing
+  unit test builds args by hand); run_one.sh always passes the argparse value, so the experiment's behaviour is the
+  same whichever of the two commits a job checked out.
