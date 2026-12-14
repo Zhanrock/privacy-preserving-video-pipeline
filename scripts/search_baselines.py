@@ -83,7 +83,7 @@ def run_tpe(args, score, results, initial_m):
         p["conf"] = round(p["conf"], 2)
         return p
 
-    ini = sp.start_point(args.start_seed)
+    ini = sp.start_point(getattr(args, "start_seed", None))
     params = {"det": ini["det"], "conf": ini["conf"], "pad": ini["pad"], "form": ini["form"]}
     dists = {"det": CategoricalDistribution(sp.DETECTORS),
              "conf": FloatDistribution(*sp.CONF_RANGE, step=0.01),
