@@ -152,3 +152,19 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   TPE (p 0.075 at n = 5) is real, and lhs closes the "grid search" baseline gap.
 - Estimated cost: 20 opro_dedup × $0.0124 (mean in 14-a) = $0.25; upper bound 20 × $0.06 cap = $1.20.
   $9.40 + $1.20 = $10.60 ≤ $12.50.
+
+## 2026-12-15 — results of 2026-12-14-b (`results/2026-12-14-b/analysis.md`, `analysis.png`)
+- Best P×U, mean ± sd (median), 10 repeats from random starts; p = one-sided Mann–Whitney, opro_dedup greater:
+  - 96 px: opro_dedup 0.622 ± 0.121 (0.662), TPE 0.505 ± 0.138 (p 0.044), random_matched 0.416 ± 0.199 (p 0.006),
+    lhs 0.380 ± 0.155 (p 0.0008).
+  - 29 px: opro_dedup 0.698 ± 0.038 (0.702), TPE 0.550 ± 0.053 (p 0.0001), random_matched 0.473 ± 0.226 (p 0.0007),
+    lhs 0.453 ± 0.180 (p 0.0004).
+  - Paired by start (20 pairs): beats TPE 17/20 (p 0.0003), random_matched 17/20 (p 0.0001), lhs 19/20 (p < 0.0001).
+  - Pooled with 14-a (15 repeats per scale): vs TPE p 0.009 (96 px), p < 0.0001 (29 px).
+- **Confirmed: the LLM proposer beats random, TPE and Latin hypercube at both face sizes.** LHS is the weakest baseline.
+- One proposer failure (96 px r4, 0.280): locked into "N blocks across the face" pixelation from eval 1 and never
+  tried gaussian; 1/30 proposer jobs over 14-a + 14-b.
+- Proposer reaches P×U ≥ 0.6 in 19/20 jobs (median eval 2) vs 4–7/20 for the baselines; Haar 0/200 vs 58–78/200.
+- 2/200 malformed LLM proposals (pixelate with a gaussian-style strength line), neither a job's best. No errors, no
+  cap stops, no repeats.
+- Cost $0.229 (opro_dedup $0.0107–0.0139/job). Budget: $9.63 of $12.50 spent ($2.78 untracked + $6.85 tracked), $2.87 left.
