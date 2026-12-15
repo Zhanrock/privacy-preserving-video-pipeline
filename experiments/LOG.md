@@ -180,3 +180,42 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   stop cannot truncate a 20-eval job. The cap only limits the LLM method; it does not favour it.
 - Estimated cost: 20 opro_dedup jobs; ~$0.03/job expected (history doubles), upper bound 20 × $0.08 = $1.60.
   $9.63 + $1.60 = $11.23 ≤ $12.50. After this run roughly $1.3–2.3 will be left: enough for one small LLM batch at most.
+
+## 2026-12-15 — results of 2026-12-15-a (`results/2026-12-15-a/analysis.md`, `analysis.png`)
+- Best P×U after 20 evaluations, mean ± sd (median), 10 repeats from random starts; p = one-sided Mann–Whitney,
+  opro_dedup greater:
+  - 96 px: opro_dedup 0.584 ± 0.159 (0.656), **TPE 0.610 ± 0.077 (0.637, p 0.26)**, lhs 0.551 ± 0.185 (p 0.093),
+    random_matched 0.514 ± 0.170 (p 0.070).
+  - 29 px: opro_dedup 0.709 ± 0.037 (0.705), TPE 0.607 ± 0.069 (p 0.0007), random_matched 0.599 ± 0.132 (p 0.004),
+    lhs 0.595 ± 0.108 (p 0.0007).
+- **TPE catches the proposer at 96 px with 20 evaluations; the lead holds at 29 px.** At 10 evaluations the lead holds at
+  both sizes when the 25 repeats of 14-a, 14-b and this run are pooled (vs TPE p 0.004 / < 0.0001), but this run's 10
+  repeats alone give p 0.12 vs TPE at 96 px.
+- **Claim change:** the supported claim is sample efficiency (good settings in ~5 evaluations), not better settings at
+  any equal budget.
+- Diagnosis: (1) lock-in: 2/10 repeats at 96 px spent all 20 evaluations in "N blocks across the face" pixelation
+  (max 0.28) and never tried gaussian; over the three runs 3/25 searches at 96 px, 0/25 at 29 px. (2) Evaluations 11–20
+  gain the proposer ≤ 0.005 in every job (TPE: +0.148 / +0.090 on average): it only refines by 1–2 px.
+- 3/400 malformed proposals, none a job's best; 16 repeats got past the no-repeat rule. No errors, no cap stops.
+- Cost $0.805 (opro_dedup $0.029–0.060/job, mean $0.040). Budget: $10.43 of $12.50 spent ($2.78 untracked + $7.65
+  tracked), $2.07 left.
+
+## 2026-12-15-b — can the proposer escape lock-in? plus a free held-out check
+- 96 px only (where the proposer fails), 20 evaluations, 10 repeats, random starts `start_point(2300 + r)`, baseline seeds
+  `seed_offset` 300. 70 jobs. Ten repeats instead of the usual two for a screen, because the failure being fixed occurs in
+  ~1 of 8 searches and two repeats would not show it; even ten only give a first indication.
+- LLM methods: opro_dedup (unchanged control, needed for pairing by start);
+  **opro_explore** (stall rule: when the best P×U has not risen by 0.01 in the last 3 evaluations, the next proposal must
+  use a blur form not used in those 3; the prompt gives the count and best score per form; at most one forced exploration
+  per 3 evaluations; counts against the same 20 evaluations);
+  **opro_tpe** (the LLM proposes 5 configurations, then TPE, seeded with all of them, spends the other 15).
+- Free baselines: random_matched, tpe (unchanged; the refactored `run_tpe` proposes identical points to the old code for
+  the same seeds), and **tpe_nohaar** (Haar removed from the space: how much of the LLM's lead is only knowing Haar is bad).
+- **heldout** (free, `scripts/eval_heldout.py`): re-scores the best configuration of every search in 14-b and 15-a, both
+  face sizes, on ~200 WIDER FACE images outside the tuning sample and the next 100 LFW identities. Answers the paper's
+  "are the settings overfit to the 40-image / 100-identity verifier" TODO. LFW is downloaded in the job
+  (`scripts/fetch_heldout.sh`). Not a search, so `summary.md` skips it.
+- Decision rule, set before the run: a variant is worth confirming if its mean best P×U is above opro_dedup and TPE and no
+  repeat ends below 0.5. If neither qualifies, stop changing the proposer and write the claim as sample efficiency.
+- Estimated cost: 10 opro_dedup × $0.040 + 10 opro_explore × $0.08 (cap) + 10 opro_tpe × $0.03 (cap) = $1.50 (realistic
+  ~$0.9); with every job at its cap $1.90. $10.43 + $1.90 = $12.33 ≤ $12.50.

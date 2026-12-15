@@ -166,3 +166,65 @@ def test_lhs_points_valid_stratified_and_seeded():
         assert len({int((p["conf"] - 0.3) / 0.06 - 1e-9) for p in pts}) >= 9  # one conf per stratum (rounding)
     assert sb.lhs_points(10, 3) == sb.lhs_points(10, 3)
     assert sb.lhs_points(10, 3) != sb.lhs_points(10, 4)
+
+
+# --- 2026-12-15: stall rule, TPE hand-over, Haar-free TPE, held-out check ----
+
+def _h(method, mode, strength, value):
+    return {"spec": {"detector_type": "yunet", "conf_threshold": 0.5, "padding": 5, "blur_method": method,
+                     "blur_mode": mode, "blur_strength": strength},
+            "privacy_score": value, "utility_score": 1.0, "recall": 0.9, "reid": None}
+
+
+def test_stall_rule_fires_only_when_stalled():
+    import opro_search as op
+    rel = [_h("pixelate", "relative", n, v) for n, v in ((8, .04), (12, .21), (10, .26), (9, .15), (11, .262), (13, .1))]
+    assert op.stalled_forms(rel, 0, 0) is None                        # rule off
+    assert op.stalled_forms(rel[:3], 3, 0) is None                    # too early
+    assert op.stalled_forms(rel[:4], 3, 0) is None                    # still improving on the start
+    assert op.stalled_forms(rel, 3, 0) == {("pixelate", "relative")}  # +0.002 is not progress
+    assert op.stalled_forms(rel, 3, 4) is None                        # explored recently: let it follow up
+    note = op.explore_note(rel, {("pixelate", "relative")}, 3)
+    assert "never tried" in note and "instead: gaussian, kernel in px" in note
+
+
+def test_llm_specs_map_to_valid_tpe_points():
+    import search_baselines as sb
+    for m, mode, s in (("pixelate", "relative", 10.4), ("pixelate", "relative", 60), ("gaussian", "absolute", 70),
+                       ("gaussian", "relative", 73.5), ("solid", "absolute", 31)):
+        _check_round_trip(sb.point_of_spec(_h(m, mode, s, 0)["spec"]))
+
+
+def _run_tpe(monkeypatch, **kw):
+    import search_baselines as sb
+    got = []
+    monkeypatch.setattr(sb, "record", lambda results, i, p, m, t0: got.append((i, p)))
+    sb.run_tpe(types.SimpleNamespace(seed=1, evals=8, start_seed=kw.pop("start_seed", 2001)),
+               lambda p: {"privacy_score": 0.5, "utility_score": p["pad"] / 30}, {"iterations": kw.pop("its", [])},
+               {"privacy_score": 0.1, "utility_score": 0.9}, **kw)
+    return got
+
+
+def test_tpe_hand_over_and_no_haar(monkeypatch):
+    pytest.importorskip("optuna")
+    import search_baselines as sb
+    prior = [(sb.point_of_spec(_h("pixelate", "relative", n, 0)["spec"]), n / 20) for n in range(4, 10)]
+    got = _run_tpe(monkeypatch, prior=prior, its=[None] * 5)
+    assert [i for i, _ in got] == list(range(6, 14))
+    for seed in range(2000, 2012):            # includes Haar starts
+        for _, p in _run_tpe(monkeypatch, detectors=["yunet", "retinaface"], start_seed=seed):
+            assert p["det"] != "haar_cascade"
+            _check_round_trip(p)
+
+
+def test_heldout_picks_best_tuning_config():
+    import json
+    import eval_heldout as eh
+    root = Path(__file__).resolve().parent.parent / "results"
+    for f in [*(root / "2026-12-14-b").glob("*_r*.json"), *(root / "2026-12-15-a").glob("*_r*.json")]:
+        r = json.loads(f.read_text())
+        text, tuned, it = eh.best_config(r)
+        assert eh.pu(tuned) >= max(eh.pu(x["measured"]) for x in r["iterations"])
+        if it:   # re-parsing the config gives the spec that was scored
+            spec = tgp.parse_config_to_detector_spec(text)
+            assert spec == {**r["iterations"][it - 1]["detector_spec"]}

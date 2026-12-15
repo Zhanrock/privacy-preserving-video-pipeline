@@ -40,6 +40,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("source", type=Path)
     ap.add_argument("--ids", type=int, default=100)
+    ap.add_argument("--skip", type=int, default=0,
+                    help="skip this many qualifying identities first (100 = held-out set, disjoint from the tuning gallery)")
     ap.add_argument("--per-id", type=int, default=5)
     ap.add_argument("--out", type=Path, default=REPO_ROOT / "data" / "reid_gallery")
     args = ap.parse_args()
@@ -57,7 +59,7 @@ def main() -> None:
     root = find_people_root(src)
 
     people = [p for p in sorted(root.iterdir()) if p.is_dir()
-              and len(list(p.glob("*.jpg"))) >= args.per_id][: args.ids]
+              and len(list(p.glob("*.jpg"))) >= args.per_id][args.skip: args.skip + args.ids]
     if len(people) < args.ids:
         raise SystemExit(f"only {len(people)} identities with >= {args.per_id} photos under {root}")
     shutil.rmtree(args.out, ignore_errors=True)
