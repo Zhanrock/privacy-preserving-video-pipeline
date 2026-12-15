@@ -168,3 +168,15 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
 - 2/200 malformed LLM proposals (pixelate with a gaussian-style strength line), neither a job's best. No errors, no
   cap stops, no repeats.
 - Cost $0.229 (opro_dedup $0.0107–0.0139/job). Budget: $9.63 of $12.50 spent ($2.78 untracked + $6.85 tracked), $2.87 left.
+
+## 2026-12-15-a — does the proposer's lead survive a 20-evaluation budget?
+- Methods (20 evals, 10 repeats, both scales, 80 jobs, random starts `start_point(2200 + r)`, new baseline seeds via
+  `seed_offset` 200): opro_dedup, random_matched, tpe, lhs — all unchanged. Only the evaluation budget changes (10 → 20),
+  so every baseline is rerun in this plan at the same budget.
+- Why: 14-b confirmed the proposer at 10 evals; the obvious reviewer question is whether TPE (which has only 6
+  model-based trials at 10 evals) or random search catches up with a larger budget. This is the paper's
+  "budget sweep" TODO. textgrad_compact_dedup not rerun (cost, and already an ablation).
+- `run_one.sh`: per-job cap for opro_dedup raised from $0.06 to $0.08 (the prompt carries twice the history), so a cap
+  stop cannot truncate a 20-eval job. The cap only limits the LLM method; it does not favour it.
+- Estimated cost: 20 opro_dedup jobs; ~$0.03/job expected (history doubles), upper bound 20 × $0.08 = $1.60.
+  $9.63 + $1.60 = $11.23 ≤ $12.50. After this run roughly $1.3–2.3 will be left: enough for one small LLM batch at most.
