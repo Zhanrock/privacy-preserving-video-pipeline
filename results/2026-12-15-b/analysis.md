@@ -29,7 +29,7 @@ tpe_nohaar 0.25 (5/10), opro_dedup 0.31 (3/10).
 - **Both locked-in searches were rescued.** r2 went 0.27 -> 0.52 at the forced switch at evaluation 14 (gaussian 60 % of
   face width), then 0.655 at 17. r3 went 0.28 -> 0.54 at 11, then 0.664. The control stayed at 0.278 in r2. In r3 the control
   happened to try gaussian at evaluation 2, so r3 is not a like-for-like rescue.
-- **The rule costs nothing visible but is clumsy.** 35 forced explorations in 200 evaluations; once gaussian is found
+- **The rule costs nothing visible but is clumsy.** 33 forced explorations in 200 evaluations; once gaussian is found
   many go to pixelation settings already known to score about 0 (8 or 12 px blocks).
 - **Knowing that Haar is bad explains most of the late gap, not the early one.** At 20 evaluations TPE without Haar
   (0.631) is not distinguishable from either proposer (p = 0.15 and 0.29). At 10 evaluations it is still behind opro_dedup
