@@ -248,3 +248,34 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   Mann–Whitney p < 0.05) and no search ends below 0.5. The comparison with tpe_nohaar is reported either way.
 - Estimated cost: 20 × $0.033 = $0.67. Per-job cap lowered to $0.065 (highest job so far: $0.042 with this method, $0.060 with
   opro_dedup), so at most about $1.30. $11.17 + $1.30 = $12.47 ≤ $12.50. After this run no useful LLM batch fits.
+
+## 2026-12-16 — results of 2026-12-16-a (`results/2026-12-16-a/analysis.md`, `analysis.png`, `attackers.png`)
+- Best P×U after 20 evaluations, mean ± sd (worst), 10 repeats:
+  - 96 px: opro_explore 0.656 ± 0.019 (0.638), tpe_nohaar 0.619 ± 0.125 (0.267), lhs 0.604 ± 0.073, TPE 0.589 ± 0.172 (0.223),
+    random_matched 0.578 ± 0.106 (p 0.005).
+  - 29 px: opro_explore 0.710 ± 0.026 (0.662), TPE 0.690 ± 0.014 (p 0.038), tpe_nohaar 0.662 ± 0.059 (p 0.007), lhs 0.631 ± 0.095,
+    random_matched 0.583 ± 0.122 (p 0.001).
+- **The stall rule fails the pre-set confirmation rule**: no significant lead over TPE at 96 px (p 0.60; TPE's median is higher,
+  0.665 vs 0.653). It beats random at both sizes and never ended below 0.638 in 30 searches. No lock-in occurred at 96 px, so the
+  rescue was not tested again. The claim stays sample efficiency (near-final after 5 evaluations) and few failures.
+- **Knowing the settings does not break them**: a gallery blurred the same way raises re-ID on good 96 px settings from 18.7 to
+  22.5 % and costs 0.02 P×U on average. The objective and the main table stand for this attacker.
+- **But tuned settings leave 19 % (96 px) and 13 % (29 px) of blurred faces identifiable**, chance 1 %. Now stated in the paper.
+  Strong gaussian blur that looked like chance is not (101 px kernel: 3.8 -> 8.8 %).
+- Checked: the LLM's fractional strengths, which the baselines cannot draw, do not explain its lead (≤ 0.002 P×U).
+- Cost $0.678. Budget: $11.85 of $12.50 spent ($2.78 untracked + $9.07 tracked), $0.65 left.
+
+## 2026-12-16-b — free: attacker trained on anonymized faces; baselines at 100 evaluations
+- **No LLM jobs**: $0.65 is below one 10-repeat, two-size proposer batch ($0.68 expected, $1.30 at its caps).
+- **trained_attacker** (`scripts/eval_trained_attacker.py`): for every setting, a linear head (ridge or LDA) on frozen ArcFace embeddings,
+  fitted on anonymized photos of ~1,480 other LFW people. Head and hyper-parameters are chosen on 200 validation people; the 100
+  test people and the 100 held-out people are excluded from training. Scores the 18 audit settings and the best configuration of every
+  search of 16-a, both sizes. This is the attacker Hanisch et al. ask for, short of fine-tuning the backbone.
+- **Rule, set before the run:** if the trained attacker lowers the mean P×U of 16-a's proposer configurations by more than 0.10 at either
+  size, or the proposer no longer beats random_matched at 20 evaluations under it (p < 0.05), the search objective has to use
+  the trained attacker and every search has to be rerun. That needs a top-up, because the LLM searches would be rerun too.
+- **random_matched, tpe, tpe_nohaar at 100 evaluations**, 10 repeats, both sizes, new starts `start_point(2500 + r)`, `seed_offset` 500: how
+  many evaluations a free method needs to reach what the proposer has after 5 and 20, and an estimate of the best reachable P×U
+  (the regret TODO in the paper). All searches in this plan have the same budget. The proposer is compared across runs, from different
+  starts, and that comparison will be labelled as such.
+- 80 jobs, about 1–1.6 h each, no API cost.

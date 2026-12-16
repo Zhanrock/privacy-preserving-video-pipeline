@@ -27,6 +27,9 @@ case $M in
                     python scripts/eval_heldout.py --rep $R --runs results/2026-12-14-b results/2026-12-15-a --gallery data/reid_gallery_heldout --out $O/$TAG.json ;;
   attackers)        # free: score audit settings and committed best configs against attackers that know the setting
                     python scripts/eval_attackers.py --reid-gallery data/reid_gallery --reid-scale $S --part $R --parts 10 --runs results/2026-12-14-b results/2026-12-15-a results/2026-12-15-b --out $O/$TAG.json ;;
+  trained_attacker) # free: linear head trained on anonymized photos of ~1,480 other LFW people, per setting
+                    bash scripts/fetch_heldout.sh   # leaves the LFW archive in /tmp/dl and builds the held-out gallery
+                    python scripts/eval_trained_attacker.py --lfw /tmp/dl/lfw-funneled.tgz --reid-gallery data/reid_gallery --exclude data/reid_gallery_heldout --reid-scale $S --part $R --parts 10 --runs results/2026-12-16-a --out $O/$TAG.json ;;
   random_matched|tpe|tpe_nohaar|lhs) python scripts/search_baselines.py --method $M --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
   *) echo "unknown method $M"; exit 2 ;;
 esac

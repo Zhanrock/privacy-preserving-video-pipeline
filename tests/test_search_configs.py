@@ -286,3 +286,48 @@ def test_attacker_settings_cover_every_search_and_reproduce_privacy():
                                                   "mode": spec.mode, "padding": spec.padding}
                     p = ea.privacy(it["reid"]["attack_acc"], s["recall"], 0.9925, 0.01)
                     assert abs(p - s["privacy_score"]) < 0.01
+
+
+# --- 2026-12-16: attacker trained on anonymized faces of other people --------
+
+def _toy_embeddings(np, noise, prefix, people, rng, mix):
+    """Clear = identity + noise; anonymized = the same vector through a fixed linear distortion + noise."""
+    d = mix.shape[0]
+    ids = np.array([f"{prefix}{i:03d}" for i in range(people) for _ in range(4)])
+    base = np.repeat(rng.normal(size=(people, d)), 4, 0)
+    clear = base + 0.3 * rng.normal(size=base.shape)
+    anon = (clear @ mix if noise < 5 else 0) + noise * rng.normal(size=base.shape) + 3.0
+    unit = lambda x: x / np.linalg.norm(x, axis=1, keepdims=True)
+    return unit(anon), unit(clear), ids
+
+
+def test_trained_attacker_learns_signal_but_invents_none():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    import eval_trained_attacker as et
+    rng = np.random.default_rng(0)
+    mix = rng.normal(size=(32, 32)) / 32 ** 0.5
+    for noise, lo, hi in ((0.3, 0.6, 1.0), (10, 0.0, 0.06)):     # 10: identity destroyed, chance = 0.02
+        tr, te = _toy_embeddings(np, noise, "tr", 300, rng, mix), _toy_embeddings(np, noise, "te", 50, rng, mix)
+        r = et.train_and_test(*tr, *te, et.make_splits(te[2], 5))
+        assert lo <= r["trained"] <= hi, r
+        assert r["chosen"] == max(r["heads"], key=lambda h: r["heads"][h]["val"])
+        if noise < 5:
+            assert r["trained"] > r["heads"]["raw_clear"]["mean"] + 0.3
+    with pytest.raises(AssertionError):
+        et.train_and_test(*tr, *tr, et.make_splits(tr[2], 1))    # test people must not be trained on
+
+
+def test_train_gallery_excludes_people_and_caps_photos(tmp_path):
+    pytest.importorskip("numpy")
+    import tarfile
+    import eval_trained_attacker as et
+    src = tmp_path / "lfw"
+    for name, n in (("A", 9), ("B", 2), ("C", 1), ("D", 5)):
+        (src / name).mkdir(parents=True)
+        for i in range(n):
+            (src / name / f"{i}.jpg").write_bytes(b"x")
+    with tarfile.open(tmp_path / "l.tgz", "w:gz") as t:
+        t.add(src, "lfw")
+    assert et.build_train_gallery(tmp_path / "l.tgz", tmp_path / "out", {"D"}) == 2
+    assert {p.name: len(list(p.iterdir())) for p in (tmp_path / "out").iterdir()} == {"A": 5, "B": 2}
