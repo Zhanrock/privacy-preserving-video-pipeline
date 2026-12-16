@@ -66,7 +66,7 @@ Mean over the searches that ended at P x U > 0.6 (runs 14-b, 15-a, 15-b):
 
 ## Other checks
 
-- **Fractional strengths.** The LLM may write 7.2 blocks or an even kernel; the baselines draw integers and odd kernels. 20–41 % of
+- **Fractional strengths.** The LLM may write 7.2 blocks or an even kernel; the baselines draw integers and odd kernels. 18–41 % of
   proposer evaluations use such values in the 20-evaluation runs. Dropping them changes its mean best by at most 0.002 and no
   p-value crosses 0.05 in any run, so the space is not what gives it the lead.
 - Best settings: gaussian 69–73 px or 70 % of face width in 10/10 at 96 px; pixelation with 7–7.4 blocks across the face in 10/10
