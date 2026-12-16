@@ -219,3 +219,32 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   repeat ends below 0.5. If neither qualifies, stop changing the proposer and write the claim as sample efficiency.
 - Estimated cost: 10 opro_dedup × $0.040 + 10 opro_explore × $0.08 (cap) + 10 opro_tpe × $0.03 (cap) = $1.50 (realistic
   ~$0.9); with every job at its cap $1.90. $10.43 + $1.90 = $12.33 ≤ $12.50.
+
+## 2026-12-16 — results of 2026-12-15-b (`results/2026-12-15-b/analysis.md`, `analysis.png`)
+- Best P×U at 96 px after 20 evaluations, mean ± sd (worst), 10 repeats: **opro_explore 0.662 ± 0.017 (0.639)**, tpe_nohaar
+  0.631 ± 0.055 (0.515), opro_dedup 0.624 ± 0.123 (0.278), opro_tpe 0.620 ± 0.138 (0.229), TPE 0.516 ± 0.172 (0.148),
+  random_matched 0.496 ± 0.199 (0.107).
+- **The stall rule meets the pre-set decision rule**: beats TPE (p 0.002) and random (p 0.006), no failed search; both locked-in
+  searches recovered. It fixes the worst case, not the median, and is not significantly better than opro_dedup (p 0.40).
+- **TPE without Haar ties the proposers at 20 evaluations** (p 0.15 / 0.29) but not at 10 (0.494 vs 0.624, p 0.001). The claim
+  stays sample efficiency.
+- Pooled 15-a + 15-b (20 repeats, 96 px, 20 evals): opro_dedup 0.604 vs TPE 0.563, p 0.013 unpaired, 0.072 paired. Unsettled.
+- **Held-out check: tuned settings transfer** (160 searches, mean change −0.007, Spearman 0.97, method order unchanged). But the
+  14-b lead over TPE at 96 px / 10 evals drops to p 0.081 on held-out data (tuning p 0.044); 29 px leads hold (p ≤ 0.003).
+- Cost $0.740. Budget: $11.17 of $12.50 spent ($2.78 untracked + $8.39 tracked), $1.33 left.
+
+## 2026-12-16-a — confirm the stall rule at both face sizes; attackers that know the settings (free)
+- 20 evaluations, 10 repeats, both scales, new starts `start_point(2400 + r)`, baseline seeds `seed_offset` 400. 120 jobs.
+- LLM: **opro_explore** only, unchanged. opro_dedup is not rerun: both together would cost about $1.47, more than is left.
+  Comparisons with opro_dedup are therefore across runs (20 repeats at 96 px, 10 at 29 px, different starts).
+- Free baselines, all rerun: random_matched, tpe, tpe_nohaar (first time at 29 px), lhs.
+- **attackers** (free, `scripts/eval_attackers.py`): the threat model lets the adversary know the anonymizer's settings, but the
+  attacker used so far ignores them and matches anonymized probes against clear gallery photos. This scores a matched-gallery
+  attacker (same blur applied to its own gallery photos) and the clear-landmark oracle, on the audit settings and on
+  the best configuration of every search in 14-b, 15-a and 15-b. Search scoring is unchanged. **If the matched attacker breaks the
+  converged settings (gaussian ~70 px), their privacy scores are too optimistic, and the objective has to use
+  the stronger attacker with every method rerun.** That would change the paper's main table, so it is tested before more writing.
+- Confirmation rule, set before the run: confirmed if opro_explore beats random_matched and tpe at both face sizes (one-sided
+  Mann–Whitney p < 0.05) and no search ends below 0.5. The comparison with tpe_nohaar is reported either way.
+- Estimated cost: 20 × $0.033 = $0.67. Per-job cap lowered to $0.065 (highest job so far: $0.042 with this method, $0.060 with
+  opro_dedup), so at most about $1.30. $11.17 + $1.30 = $12.47 ≤ $12.50. After this run no useful LLM batch fits.

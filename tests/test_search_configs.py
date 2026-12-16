@@ -228,3 +228,61 @@ def test_heldout_picks_best_tuning_config():
         if it:   # re-parsing the config gives the spec that was scored
             spec = tgp.parse_config_to_detector_spec(text)
             assert spec == {**r["iterations"][it - 1]["detector_spec"]}
+
+
+class _FakeReID:
+    """Identity is a pixel value; anonymizing adds a constant shift, so only an attacker that
+    shifts its gallery too can match. Embedding = one-hot of the value."""
+    chance, upper_bound = 0.25, 1.0
+
+    def __init__(self):
+        import numpy as np
+        self.np = np
+        self.items = [(f"p{i}", i, (0, 0, 10, 10), "lmk") for i in range(4) for _ in range(3)]
+        self.ids = np.array([i[0] for i in self.items])
+        self.uniq = sorted(set(self.ids))
+        self._gallery_emb = self._embed([i[1] for i in self.items])
+        g = np.array([0, 3, 6, 9])
+        self._splits = [(g, np.setdiff1d(np.arange(12), g))]
+
+    def anonymize(self, frame, box, spec):
+        return frame if spec.method == "clear" else 0 if spec.method == "solid" else (frame + 1) % 4
+
+    def _detect(self, frame):
+        return (0, 0, 10, 10), "lmk"
+
+    def _align(self, frame, lmk):
+        return frame
+
+    def _embed(self, crops):
+        return self.np.eye(4)[crops]
+
+
+def test_matched_gallery_attacker():
+    pytest.importorskip("cv2")
+    import eval_attackers as ea
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+    acc = lambda m: {k: v["mean"] for k, v in ea.attack(_FakeReID(), AnonSpec(m, 5))["acc"].items()}
+    assert set(acc("clear").values()) == {1.0}
+    assert acc("gaussian") == {"clear_redetect": 0, "clear_oracle": 0, "matched_redetect": 1, "matched_oracle": 1}
+    assert set(acc("solid").values()) == {0.25}      # nothing left to match: chance, matched or not
+
+
+def test_attacker_settings_cover_every_search_and_reproduce_privacy():
+    pytest.importorskip("cv2")
+    import json
+    import eval_attackers as ea
+    root = Path(__file__).resolve().parent.parent / "results"
+    runs = [root / "2026-12-14-b", root / "2026-12-15-a", root / "2026-12-15-b"]
+    for scale, n in ((1.0, 40 + 40 + 60), (0.3, 80)):
+        todo = ea.settings(runs, scale)
+        found = [s for _, ss in todo for s in ss]
+        assert len(found) == n and len({s.key for s, _ in todo}) == len(todo)
+        for spec, ss in todo:
+            for s in ss:
+                if s["best_iteration"]:
+                    it = json.loads((root / s["run"] / s["file"]).read_text())["iterations"][s["best_iteration"] - 1]
+                    assert it["reid"]["spec"] == {"method": spec.method, "strength": spec.strength,
+                                                  "mode": spec.mode, "padding": spec.padding}
+                    p = ea.privacy(it["reid"]["attack_acc"], s["recall"], 0.9925, 0.01)
+                    assert abs(p - s["privacy_score"]) < 0.01
