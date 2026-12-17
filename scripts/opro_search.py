@@ -45,6 +45,7 @@ for _p in (str(REPO_ROOT / "src"), str(Path(__file__).resolve().parent)):
 import search_space as sp  # noqa: E402
 import textgrad_compact as tgc  # noqa: E402
 import textgrad_pipeline_v2 as tgp  # noqa: E402
+import trained_objective  # noqa: E402
 
 TITLE = "Privacy-Preserving Video Analytics Pipeline Configuration"
 
@@ -132,19 +133,17 @@ def main() -> None:
     ap.add_argument("--explore", type=int, default=0, help="stall window of the exploration rule; 0 = off")
     ap.add_argument("--tpe-after", type=int, default=0, help="hand over to TPE after this many LLM proposals; 0 = never")
     ap.add_argument("--seed", type=int, default=0, help="TPE sampler seed (only with --tpe-after)")
+    trained_objective.add_args(ap)
     args = ap.parse_args()
     start = tgc.INITIAL if args.start_seed is None else sp.text(sp.start_point(args.start_seed))
-
-    from privacy_pipeline.attacks.reid_eval import ReIDEvaluator
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise SystemExit("ANTHROPIC_API_KEY not set")
     engine = tgp._make_claude_engine(args.model, args.temperature)
-    reid = ReIDEvaluator(args.reid_gallery, REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx",
-                         scale=args.reid_scale, oracle=False)
+    reid = trained_objective.make_reid(args, REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx")
     sample = tgp._load_grounding_sample(args.sample_size, 42)
 
-    results = {"method": args.name, "reid_scale": args.reid_scale, "model": args.model,
+    results = {"method": args.name, "attacker": args.attacker, "reid_scale": args.reid_scale, "model": args.model,
                "temperature": args.temperature, "sample_size": args.sample_size, "iterations": []}
     m = tgp.measure_real_performance(start, sample, reid=reid)  # initial, = random's iteration 0
     results["start_seed"] = args.start_seed

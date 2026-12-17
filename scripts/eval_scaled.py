@@ -1,0 +1,152 @@
+"""
+eval_scaled.py -- do the results hold with every LFW person and other recognizers?
+=================================================================================
+Called by experiments/run_one.sh (method "scaled"). No LLM calls.
+
+All searches so far were scored on 100 LFW people with one recognizer (ArcFace
+buffalo_l). This rescores the audit settings and the best configuration of every
+search in --runs with:
+  people       every LFW person with >= 2 photos (about 1,680), first two photos.
+               Photo 0 is the clear gallery and photo 1 the probe, then swapped.
+  recognizers  arcface   ResNet-50, WebFace600K, ArcFace loss   (insightface)
+               facenet   Inception-ResNet-v1, VGGFace2          (facenet-pytorch)
+               sface     MobileFaceNet, SFace loss              (OpenCV zoo)
+  attackers    raw_clear    clear gallery against anonymized probe
+               raw_matched  gallery photo anonymized like the probe
+               trained      LDA head (eval_trained_attacker.fit, "lda_both") on anonymized
+                            and clear photos of the OTHER half of the people; gallery and
+                            probes are the half the head has not seen, so its gallery has
+                            half the people. raw_clear_half is the fair comparison for it.
+The head's hyper-parameters are fixed to the pair chosen most often on validation
+people in run 2026-12-16-b, so nothing is selected here.
+Per-person hits are stored, so the analysis can bootstrap over people.
+Repeat r takes every --parts-th setting.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tempfile
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+for _p in (str(REPO_ROOT / "src"), str(Path(__file__).resolve().parent)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import recognizers as rec  # noqa: E402
+from eval_trained_attacker import build_train_gallery, fit  # noqa: E402
+
+HEAD = ("lda_both", (256, 1.0))
+
+
+def hits(sim, gallery_ids, probe_ids):
+    return gallery_ids[sim.argmax(1)] == probe_ids
+
+
+def pack(h) -> str:
+    """Boolean hits as hex, people in sorted order."""
+    return np.packbits(np.asarray(h, bool)).tobytes().hex()
+
+
+def unpack(s: str, n: int):
+    return np.unpackbits(np.frombuffer(bytes.fromhex(s), np.uint8))[:n].astype(bool)
+
+
+def score(anon, clear, people, folds) -> dict:
+    """anon, clear: (2 photos, people, dims), unit rows, people in the same order in both photos.
+    Returns {attacker: {"acc", "hits": [gallery 0 -> probe 1, gallery 1 -> probe 0]}}."""
+    out = {k: np.zeros((2, len(people)), bool) for k in ("raw_clear", "raw_matched", "raw_clear_half", "trained")}
+    for g in (0, 1):
+        p = 1 - g
+        out["raw_clear"][g] = hits(anon[p] @ clear[g].T, people, people)
+        out["raw_matched"][g] = hits(anon[p] @ anon[g].T, people, people)
+    for k in (0, 1):
+        test, train = folds == k, folds != k
+        head = fit(*HEAD, np.concatenate(anon[:, train]), np.concatenate(clear[:, train]), np.tile(people[train], 2))
+        for g in (0, 1):
+            p = 1 - g
+            out["raw_clear_half"][g, test] = hits(anon[p][test] @ clear[g][test].T, people[test], people[test])
+            out["trained"][g, test] = hits(head(anon[p][test], clear[g][test], anon[g][test]), people[test], people[test])
+    return {k: {"acc": float(v.mean()), "hits": [pack(v[0]), pack(v[1])]} for k, v in out.items()}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lfw", type=Path, required=True)
+    ap.add_argument("--reid-scale", type=float, default=1.0)
+    ap.add_argument("--runs", type=Path, nargs="+", required=True)
+    ap.add_argument("--part", type=int, required=True)
+    ap.add_argument("--parts", type=int, default=10)
+    ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
+    ap.add_argument("--max-people", type=int, default=None, help="smoke tests only")
+    ap.add_argument("--max-minutes", type=float, default=150)
+    ap.add_argument("--out", type=Path, required=True)
+    args = ap.parse_args()
+    t0 = time.time()
+
+    from eval_attackers import settings
+    from privacy_pipeline.attacks.reid_eval import ReIDEvaluator, _iou
+
+    class Faces(ReIDEvaluator):           # loading and detection only; embeddings come from `recognizers`
+        def evaluate(self, spec):
+            return {"attack_acc": float("nan")}
+
+        def _embed(self, crops, batch=32):
+            self.clear_crops = crops
+            return np.zeros((len(crops), 1))
+
+    folder = Path(tempfile.mkdtemp()) / "all"
+    n = build_train_gallery(args.lfw, folder, set(), min_photos=2, cap=2)
+    faces = Faces(folder, REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx",
+                  scale=args.reid_scale, max_identities=args.max_people, oracle=False)
+    # a person counts only if a face was found in both photos
+    people = np.array([u for u in faces.uniq if (faces.ids == u).sum() == 2])
+    order = np.array([np.where(faces.ids == u)[0] for u in people]).T      # (2, people)
+    folds = np.random.default_rng(0).permutation(len(people)) % 2
+    tuning = {p.name for p in (REPO_ROOT / "data" / "reid_gallery").iterdir() if p.is_dir()}
+    print(f"{n} people, {len(people)} with a face found in both photos, {time.time() - t0:.0f}s", flush=True)
+
+    emb = {r: rec.load(r) for r in args.recognizers}
+    clear = {r: e(faces.clear_crops)[order] for r, e in emb.items()}
+    todo = settings(args.runs, args.reid_scale)
+    res = {"method": "scaled", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
+           "n_settings_total": len(todo), "n_people": len(people), "n_people_found": n, "chance": 1 / len(people),
+           "median_face_px": faces.face_px, "head": HEAD, "people": people.tolist(), "folds": folds.tolist(),
+           "in_tuning_gallery": [str(p) in tuning for p in people], "complete": False, "results": []}
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    mine = todo[args.part::args.parts]
+    if mine and mine[0][0].method != "clear":            # every part needs the clear-face rate for P
+        from privacy_pipeline.attacks.reid_eval import AnonSpec
+        mine = [(AnonSpec("clear"), [])] + mine
+    for spec, searches in mine:
+        if (time.time() - t0) / 60 > args.max_minutes:
+            print("time limit, stopping", flush=True)
+            break
+        crops, found = [], np.zeros(len(faces.items), bool)
+        for i, (_, frame, box, _) in enumerate(faces.items):
+            a = faces.anonymize(frame, box, spec)
+            d = faces._detect(a)
+            found[i] = d is not None and _iou(d[0], box) >= 0.5
+            crops.append(faces._align(a, d[1]) if d is not None else faces._crop(a, box))
+        r = {"spec": asdict(spec), "key": spec.key, "utility": float(found[order].mean()),
+             "found": [pack(found[order[0]]), pack(found[order[1]])], "searches": searches, "recognizers": {}}
+        for name, e in emb.items():
+            r["recognizers"][name] = score(e(crops)[order], clear[name], people, folds)
+        res["results"].append(r)
+        res["complete"] = len(res["results"]) == len(mine)
+        args.out.write_text(json.dumps(res, default=str))
+        print(f"{spec.key}: utility {r['utility']:.3f} " + " | ".join(
+            f"{k} " + " ".join(f"{a}={x['acc']:.3f}" for a, x in v.items()) for k, v in r["recognizers"].items())
+            + f" [{time.time() - t0:.0f}s]", flush=True)
+    print(f"saved {args.out}")
+
+
+if __name__ == "__main__":
+    main()

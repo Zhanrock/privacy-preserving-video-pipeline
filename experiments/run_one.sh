@@ -30,6 +30,24 @@ case $M in
   trained_attacker) # free: linear head trained on anonymized photos of ~1,480 other LFW people, per setting
                     bash scripts/fetch_heldout.sh   # leaves the LFW archive in /tmp/dl and builds the held-out gallery
                     python scripts/eval_trained_attacker.py --lfw /tmp/dl/lfw-funneled.tgz --reid-gallery data/reid_gallery --exclude data/reid_gallery_heldout --reid-scale $S --part $R --parts 10 --runs results/2026-12-16-a --out $O/$TAG.json ;;
+  scaled)           # free: rescore run 2026-12-16-a's audit settings and best configurations on all LFW people, three recognizers
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_scaled.py --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts 10 --runs results/2026-12-16-a --out $O/$TAG.json ;;
+  recall_full)      # free: detector recall on all of WIDER FACE val; one detector per repeat, face scale does not matter
+                    if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R < 3 )); then python scripts/eval_recall_full.py --part $R --out $O/$TAG.json
+                    else echo '{"method": "recall_full", "skipped": true}' > $O/$TAG.json; fi ;;
+  chokepoint_probe) # free: archive layout of the candidate second dataset (CC BY-NC 4.0); one job does the work
+                    if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R == 0 )); then
+                      mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                      for f in groundtruth P1E Still P1E_S1; do curl -fL --retry 3 --retry-delay 20 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                      python scripts/probe_chokepoint.py /tmp/cp/*.tar.xz --out $O/$TAG.json
+                    else echo '{"method": "chokepoint_probe", "skipped": true}' > $O/$TAG.json; fi ;;
+  random_matched_trained|tpe_trained|tpe_nohaar_trained|lhs_trained)  # free: the same searches scored by the trained attacker
+                    bash scripts/fetch_heldout.sh
+                    python scripts/search_baselines.py --method ${M%_trained} --attacker trained --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
+  opro_explore_trained)  # LLM; queued until the budget allows
+                    bash scripts/fetch_heldout.sh
+                    PRIVGRAD_MAX_USD=${PRIVGRAD_MAX_USD_OPRO:-0.065} python scripts/opro_search.py --attacker trained --iterations $EVALS $G --temperature $TEMP --dedup 2 --explore 3 --name opro_explore_trained $START --out $O/$TAG.json ;;
   random_matched|tpe|tpe_nohaar|lhs) python scripts/search_baselines.py --method $M --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
   *) echo "unknown method $M"; exit 2 ;;
 esac

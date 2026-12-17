@@ -48,6 +48,7 @@ for _p in (str(REPO_ROOT / "src"), str(Path(__file__).resolve().parent)):
 
 import search_space as sp  # noqa: E402
 import textgrad_pipeline_v2 as tgp  # noqa: E402
+import trained_objective  # noqa: E402
 
 
 def record(results, i, p, m, t0):
@@ -183,19 +184,17 @@ def main() -> None:
                     help="start from search_space.start_point(seed) instead of the shared INITIAL")
     ap.add_argument("--sample-size", type=int, default=40)
     ap.add_argument("--out", type=Path, required=True)
+    trained_objective.add_args(ap)
     args = ap.parse_args()
 
-    from privacy_pipeline.attacks.reid_eval import ReIDEvaluator
-
-    reid = ReIDEvaluator(args.reid_gallery, REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx",
-                         scale=args.reid_scale, oracle=False)
+    reid = trained_objective.make_reid(args, REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx")
     sample = tgp._load_grounding_sample(args.sample_size, 42)  # same sample as every method
 
     def score(p):
         return tgp.measure_real_performance(sp.text(p), sample, reid=reid)
 
     initial_m = score(sp.start_point(args.start_seed))
-    results = {"method": args.method, "seed": args.seed, "start_seed": args.start_seed,
+    results = {"method": args.method + ("_trained" if args.attacker == "trained" else ""), "attacker": args.attacker, "seed": args.seed, "start_seed": args.start_seed,
                "reid_scale": args.reid_scale,
                "sample_size": args.sample_size,
                "initial": {k: v for k, v in initial_m.items() if k not in ("spec", "reid")},

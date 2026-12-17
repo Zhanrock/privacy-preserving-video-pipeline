@@ -279,3 +279,38 @@ favour TextGrad. If scoring or budget changes, rerun the baseline too.
   (the regret TODO in the paper). All searches in this plan have the same budget. The proposer is compared across runs, from different
   starts, and that comparison will be labelled as such.
 - 80 jobs, about 1–1.6 h each, no API cost.
+
+## 2026-12-17 — results of 2026-12-16-b (`results/2026-12-16-b/analysis.md`)
+- **The trained attacker meets the pre-set rule: the objective has to change.** It lowers the proposer's mean P×U at 96 px from 0.656 to
+  0.519 (drop 0.137, rule 0.10); at 29 px 0.710 -> 0.665. On searches that ended above 0.6 it names 35.3 % (96 px) and 26.5 % (29 px) of
+  the blurred faces, against 18.0 and 15.0 % for the search's own attacker. Every search has to be rerun against it; the LLM part
+  needs budget.
+- **Correction:** "18.7 -> 22.5 %, costs 0.02 P×U" is run 2026-12-16-a's matched-gallery attacker, not the trained one.
+- The comparison between methods survives: under the trained attacker the proposer beats random at both sizes (p 0.004, 0.0001) and TPE at
+  29 px (p 0.001), and ties TPE at 96 px (p 0.48).
+- 100 free evaluations: TPE reaches 0.687 / 0.726, tpe_nohaar 0.693 / 0.709, random 0.654 / 0.672. At 96 px that is above the
+  proposer's 20-evaluation result. TPE needs 54 / 48 evaluations to match the proposer's mean after 5.
+- No API cost. Budget unchanged: $11.85 of $12.50 spent.
+
+## 2026-12-17-a — free: all LFW people, three recognizers, trained-attacker objective, full WIDER FACE recall
+Pre-registered before the run. No LLM jobs (budget paused).
+- **scaled** (`scripts/eval_scaled.py`): the 18 audit settings and the best configuration of every 16-a search, both face sizes, on every
+  LFW person with two or more photos (about 1,680, two photos each, gallery and probe swapped), with ArcFace ResNet-50, FaceNet
+  Inception-ResNet-v1 (VGGFace2) and SFace MobileFaceNet. Attackers per recognizer: clear gallery, matched gallery, LDA head trained on
+  the other half of the people (hyper-parameters fixed to the pair 16-b's validation chose most often).
+  - Primary: opro_explore against tpe and against random_matched, best-of-20 P×U, one-sided Mann–Whitney at 5 %, per face size, ArcFace with
+    clear gallery. A lead found on 100 people is kept in the paper only if it holds here. Expected from 16-a: lead at 29 px against both, at 96 px
+    against random only.
+  - Secondary, reported whatever they show: the same tests per recognizer and attacker; mean re-ID of the tuned settings per recognizer with
+    95 % bootstrap intervals over people; rank correlation of P×U between 100 and all people.
+  - Re-ID falls when the gallery grows, so accuracy at 1,680 people is not compared with accuracy at 100 as if it were progress in privacy.
+- **random_matched_trained, tpe_trained, tpe_nohaar_trained** (`--attacker trained`): the free searches again, scored by the better of the plain
+  attacker and an LDA head trained per evaluation on 500 other people. 20 evaluations, 10 repeats, both sizes, starts
+  `start_point(2600 + r)`, `seed_offset` 600. These are the baselines `opro_explore_trained` will be compared with, **same starts**, when the
+  budget allows: one-sided Mann–Whitney at 10 and 20 evaluations, both sizes; confirmed only if it beats random and TPE at both sizes.
+- **recall_full**: detector recall against threshold on every usable WIDER FACE val image instead of 30. Reported next to the old numbers;
+  if the recall of a detector differs by more than 0.05 at the proposer's thresholds, P is recomputed with the full-set recall.
+- **chokepoint_probe**: archive layout and YuNet detection rate for ChokePoint (surveillance video, CC BY-NC 4.0, no registration), the
+  candidate second dataset. Not a result. YouTube Faces needs a personal registration form; CelebA's identity labels are released on request
+  only. Neither is used.
+- 120 jobs, 16 to 17 of each 20 probe/recall jobs are empty. Expected at most 2.5 h per job. No API cost.
