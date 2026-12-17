@@ -75,6 +75,9 @@ for lab, sc in SC:
             print(f"{rec:8s} {att:15s} " + " | ".join(
                 f"{m} {x.mean():.3f} re-ID {100 * acc[m]:.1f}" + ("" if m == "opro_explore" else f" p {mw(o, x):.4f}") for m, x in v.items()))
             if (rec, att) in (("arcface", "raw_clear"), ("arcface", "trained")):
+                print(f"{'':8s} sd, worst, two-sided p, utility: " + " | ".join(
+                    f"{m} {x.std(ddof=1):.3f} {x.min():.3f} {mw(o, x, 'two-sided'):.4f} "
+                    f"{np.mean([r['utility'] for r, s in runs if s['method'] == m]):.3f}" for m, x in v.items()))
                 w = {m: np.array([pu(r, s, RF[s["detector"]](s["conf"])) for r, s in runs if s["method"] == m]) for m in METHODS}
                 print(f"{'':8s} same, full WIDER recall: " + " | ".join(
                     f"{m} {x.mean():.3f}" + ("" if m == "opro_explore" else f" p {mw(w['opro_explore'], x):.4f}") for m, x in w.items()))
