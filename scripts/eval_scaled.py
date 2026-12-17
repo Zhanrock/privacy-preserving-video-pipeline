@@ -19,7 +19,7 @@ search in --runs with:
                             half the people. raw_clear_half is the fair comparison for it.
 The head's hyper-parameters are fixed to the pair chosen most often on validation
 people in run 2026-12-16-b, so nothing is selected here.
-Per-person hits are stored, so the analysis can bootstrap over people.
+Hits are stored per person by index, without names, so the analysis can bootstrap over people.
 Repeat r takes every --parts-th setting.
 """
 
@@ -125,7 +125,7 @@ def main() -> None:
     todo = settings(args.runs, args.reid_scale)
     res = {"method": "scaled", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_people_found": n, "chance": 1 / len(people),
-           "median_face_px": faces.face_px, "head": HEAD, "missing_recognizers": missing, "people": people.tolist(), "folds": folds.tolist(),
+           "median_face_px": faces.face_px, "head": HEAD, "missing_recognizers": missing, "folds": folds.tolist(),
            "in_tuning_gallery": [str(p) in tuning for p in people], "complete": False, "results": []}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     mine = todo[args.part::args.parts]
