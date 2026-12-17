@@ -36,6 +36,17 @@ case $M in
   scaled)           # free: rescore run 2026-12-16-a's audit settings and best configurations on all LFW people, three recognizers
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts 10 --runs results/2026-12-16-a --out $O/$TAG.json ;;
+  scaled_facenet)   # free: the settings of "scaled", with the recognizer that did not load in 2026-12-17-b
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_scaled.py --recognizers facenet --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts 10 --runs results/2026-12-16-a --out $O/$TAG.json ;;
+  scaled_short)     # free: best of the first 10 and 20 evaluations of the runs behind the 10-evaluation claim, all LFW people
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_scaled.py --budgets 10 20 --recognizers arcface facenet sface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts 10 --runs results/2026-12-14-a results/2026-12-14-b results/2026-12-15-a --out $O/$TAG.json ;;
+  chokepoint)       # free: audit settings and best configurations on surveillance video (CC BY-NC 4.0)
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                    for f in P1E Still; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 5 --retry-delay 20 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                    python scripts/eval_chokepoint.py --faces /tmp/cp/P1E.tar.xz --stills /tmp/cp/Still.tar.xz --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts 10 --runs results/2026-12-16-a --out $O/$TAG.json ;;
   recall_full)      # free: detector recall on all of WIDER FACE val; one detector per repeat, face scale does not matter
                     if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R < 3 )); then python scripts/eval_recall_full.py --part $R --out $O/$TAG.json
                     else echo '{"method": "recall_full", "skipped": true}' > $O/$TAG.json; fi ;;

@@ -77,6 +77,33 @@ def score(anon, clear, people, folds) -> dict:
     return {k: {"acc": float(v.mean()), "hits": [pack(v[0]), pack(v[1])]} for k, v in out.items()}
 
 
+def settings_at(runs, scale: float, budgets, methods) -> list:
+    """Like eval_attackers.settings, but the best of the first T evaluations for every T in budgets, and only clear
+    faces besides them. [(AnonSpec, [searches whose best-of-T configuration uses it])]"""
+    import eval_heldout as eh
+    import textgrad_pipeline_v2 as tgp
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+
+    clear = AnonSpec("clear")
+    out = {clear.key: (clear, [])}
+    for run_dir in runs:
+        for f in sorted(Path(run_dir).glob(f"*_x{scale:g}_r*.json")):
+            r = json.loads(f.read_text())
+            if r.get("method") not in methods or r.get("start_seed") is None:
+                continue
+            for t in budgets:
+                if len(r["iterations"]) < t:
+                    continue
+                config, tuned, it = eh.best_config({**r, "iterations": r["iterations"][:t]})
+                d = tgp.parse_config_to_detector_spec(config)
+                s = AnonSpec(d["blur_method"], d["blur_strength"], d["blur_mode"], d["padding"])
+                out.setdefault(s.key, (s, []))[1].append({
+                    "run": Path(run_dir).name, "method": r["method"], "file": f.name, "evals": t, "best_iteration": it,
+                    "detector": d["detector_type"], "conf": d["conf_threshold"],
+                    **{k: tuned[k] for k in ("privacy_score", "utility_score", "recall")}})
+    return list(out.values())
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--lfw", type=Path, required=True)
@@ -85,6 +112,8 @@ def main() -> None:
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
+    ap.add_argument("--budgets", type=int, nargs="+", default=None, help="best of the first T evaluations; default: whole search")
+    ap.add_argument("--methods", nargs="+", default=["opro_dedup", "opro_explore", "tpe", "random_matched"], help="with --budgets")
     ap.add_argument("--max-people", type=int, default=None, help="smoke tests only")
     ap.add_argument("--max-minutes", type=float, default=150)
     ap.add_argument("--out", type=Path, required=True)
@@ -120,9 +149,9 @@ def main() -> None:
         except Exception as e:            # a missing recognizer must not cost the others their result
             missing[r] = f"{type(e).__name__}: {e}"[:300]
             print("MISSING", r, missing[r], flush=True)
-    assert "arcface" in emb or args.max_people, "the searches' own recognizer is required"
+    assert emb and ("arcface" in emb or "arcface" not in args.recognizers), "the searches' own recognizer is required"
     clear = {r: e(faces.clear_crops)[order] for r, e in emb.items()}
-    todo = settings(args.runs, args.reid_scale)
+    todo = settings_at(args.runs, args.reid_scale, args.budgets, args.methods) if args.budgets else settings(args.runs, args.reid_scale)
     res = {"method": "scaled", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_people_found": n, "chance": 1 / len(people),
            "median_face_px": faces.face_px, "head": HEAD, "missing_recognizers": missing, "folds": folds.tolist(),

@@ -322,3 +322,28 @@ Pre-registered before the run. No LLM jobs (budget paused).
 - Same method, settings and pre-registered tests as in 2026-12-17-a. If a recognizer is missing, its secondary tests are reported as not run.
 - The other 2026-12-17-a jobs (trained-attacker searches, recall, ChokePoint probe) continue on branch run/2026-12-17-a. **The next run branch has
   to merge both.**
+
+## 2026-12-17 — results of 2026-12-17-a and 2026-12-17-b (`results/2026-12-17-b/analysis.md`)
+- **The pre-registered primary test fails.** On all 1,680 LFW people none of the proposer's 20-evaluation leads hold: 96 px against random p 0.15, 29 px against random
+  p 0.71, 29 px against TPE p 0.998, where TPE is ahead (0.757 against 0.718, two-sided p 0.006). By the rule set before the run these leads leave the paper's claims.
+- Under the trained attacker the proposer still beats random at both sizes (p 0.032, 0.0014) but not TPE (p 0.52, 0.11).
+- The scores of 100 and 1,680 people rank the settings differently (rank correlation 0.70 and 0.31): the search objective needs a larger gallery.
+- Survives: few bad searches at 96 px; trained attacker much stronger than the clear gallery (6.1 -> 22.4 %, 5.1 -> 15.3 %); pixelation safer than gaussian at 29 px, with both recognizers.
+- Recall on 1,858 images agrees with the 30-image sample within 0.029 at the proposer's thresholds.
+- FaceNet did not load. The free trained-attacker baselines of 17-a do not differ from each other.
+- No API cost. Budget unchanged: $11.85 of $12.50 spent.
+
+## 2026-12-17-c — free: the 10-evaluation claim on all LFW people, FaceNet, surveillance video
+Pre-registered before the run. No LLM jobs.
+- **scaled_short**: best of the first 10 evaluations (25 repeats: 14-a, 14-b, 15-a) and of 20 (10 repeats: 15-a) of opro_dedup, tpe and random_matched, on all 1,680 people,
+  three recognizers, same attackers as `scaled`.
+  - Primary: opro_dedup against tpe and against random_matched at 10 evaluations, ArcFace with clear gallery, one-sided Mann–Whitney at 5 %, per face size. The 10-evaluation claim
+    stays in the abstract only where it holds here. The same tests with the trained attacker are reported next to it whatever they show.
+  - Secondary: 20 evaluations, FaceNet, SFace, full WIDER recall, worst search.
+- **scaled_facenet**: the FaceNet half of 2026-12-17-b that did not run. Weights are now pinned by hash. Same tests.
+- **chokepoint** (`scripts/eval_chokepoint.py`): 25 people on real surveillance video, 3 frames of each of 300 tracks; gallery is one still per person plus LFW people as distractors;
+  native size (about 70 px) and 29 px; the settings of `scaled`.
+  - Primary: rank correlation over settings between trained-attacker re-ID (ArcFace, frames) on LFW (`scaled`) and on ChokePoint, per face size. The audit is said to carry over if it is at least 0.8.
+  - Secondary: re-ID of the tuned settings with a bootstrap interval over the 25 people; trained against clear gallery; linking the 3 frames of a track against single frames; clear-face rate.
+  - Only 25 people: differences between searchers are not tested on it.
+- 60 jobs, expected at most 2 h each.
