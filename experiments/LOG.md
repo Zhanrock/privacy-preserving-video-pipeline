@@ -314,3 +314,11 @@ Pre-registered before the run. No LLM jobs (budget paused).
   candidate second dataset. Not a result. YouTube Faces needs a personal registration form; CelebA's identity labels are released on request
   only. Neither is used.
 - 120 jobs, 16 to 17 of each 20 probe/recall jobs are empty. Expected at most 2.5 h per job. No API cost.
+
+## 2026-12-17-b — `scaled` again after a setup failure (free)
+- All `scaled` jobs of 2026-12-17-a stopped within two minutes, before scoring anything. Their logs are committed only when that run ends;
+  the likely cause is the SFace download, the one new URL that had never been used on the runner. Now every recognizer is fetched on its own with a
+  second source, a missing one is recorded instead of ending the job, and a failing job prints the end of its log.
+- Same method, settings and pre-registered tests as in 2026-12-17-a. If a recognizer is missing, its secondary tests are reported as not run.
+- The other 2026-12-17-a jobs (trained-attacker searches, recall, ChokePoint probe) continue on branch run/2026-12-17-a. **The next run branch has
+  to merge both.**

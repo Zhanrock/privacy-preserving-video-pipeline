@@ -5,8 +5,11 @@
 # Optional plan keys (from 2026-12-14-a): "seed_offset" (baseline seed = rep + offset, so a
 # new plan draws new random/TPE samples) and "start_seed_base" (every method of repeat r starts
 # from search_space.start_point(start_seed_base + r) instead of the shared initial config).
-set -euo pipefail
+set -Eeuo pipefail
 M=$1; S=$2; R=$3; O=$4
+# The workflow sends this script's output to a log file that is only committed when the whole run ends.
+# On failure, also show its tail in the job log, so a broken method can be seen at once.
+trap 'tail -n 40 "$O/${M}_x${S}_r${R}.log" > /proc/$PPID/fd/1 2>/dev/null || true' ERR
 read EVALS SAMPLE TEMP OFF SSB < <(python -c "import json;p=json.load(open('experiments/plan.json'));print(p['evals'],p['sample_size'],p.get('temperature',0.7),p.get('seed_offset',0),p.get('start_seed_base','none'))")
 TAG=${M}_x${S}_r${R}
 SEED=$((R + OFF))

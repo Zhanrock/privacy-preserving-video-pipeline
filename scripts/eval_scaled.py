@@ -113,12 +113,19 @@ def main() -> None:
     tuning = {p.name for p in (REPO_ROOT / "data" / "reid_gallery").iterdir() if p.is_dir()}
     print(f"{n} people, {len(people)} with a face found in both photos, {time.time() - t0:.0f}s", flush=True)
 
-    emb = {r: rec.load(r) for r in args.recognizers}
+    emb, missing = {}, {}
+    for r in args.recognizers:
+        try:
+            emb[r] = rec.load(r)
+        except Exception as e:            # a missing recognizer must not cost the others their result
+            missing[r] = f"{type(e).__name__}: {e}"[:300]
+            print("MISSING", r, missing[r], flush=True)
+    assert "arcface" in emb or args.max_people, "the searches' own recognizer is required"
     clear = {r: e(faces.clear_crops)[order] for r, e in emb.items()}
     todo = settings(args.runs, args.reid_scale)
     res = {"method": "scaled", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_people_found": n, "chance": 1 / len(people),
-           "median_face_px": faces.face_px, "head": HEAD, "people": people.tolist(), "folds": folds.tolist(),
+           "median_face_px": faces.face_px, "head": HEAD, "missing_recognizers": missing, "people": people.tolist(), "folds": folds.tolist(),
            "in_tuning_gallery": [str(p) in tuning for p in people], "complete": False, "results": []}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     mine = todo[args.part::args.parts]
