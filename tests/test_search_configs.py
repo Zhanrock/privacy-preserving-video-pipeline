@@ -331,3 +331,62 @@ def test_train_gallery_excludes_people_and_caps_photos(tmp_path):
         t.add(src, "lfw")
     assert et.build_train_gallery(tmp_path / "l.tgz", tmp_path / "out", {"D"}) == 2
     assert {p.name: len(list(p.iterdir())) for p in (tmp_path / "out").iterdir()} == {"A": 5, "B": 2}
+
+
+# --- 2026-12-18: no-search and seeded baselines (mock review 1, M3) ---------
+
+def _fake_score(peak=60):
+    """Unimodal P x U in strength, so bisect must close in on the peak."""
+    def score(p):
+        v = 1 - abs(p["strength"] - peak) / 200
+        return {"privacy_score": v, "utility_score": 1.0, "spec": {}, "reid": {}}
+    return score
+
+
+def _results():
+    return {"iterations": []}
+
+
+def test_sweep_fixed_detector_and_budget():
+    import search_baselines as sb
+    pts = sb.sweep_points(10)
+    assert len(pts) == 10 and len({(p["form"], p["strength"]) for p in pts}) == 10
+    assert all((p["det"], p["conf"], p["pad"]) == ("retinaface", 0.5, 15) for p in pts)
+    g = [p["strength"] for p in pts if p["form"] == "gaussian_relative"]
+    assert g == [10, 45, 80, 115, 150]
+    for p in pts:
+        s = tgp.parse_config_to_detector_spec(sb.sp.text(p))
+        assert s["blur_strength"] == float(p["strength"])
+    assert len(sb.sweep_points(7)) == 7
+
+
+def test_bisect_spends_budget_and_finds_peak():
+    import search_baselines as sb
+    res = _results()
+    sb.run_bisect(types.SimpleNamespace(evals=10), _fake_score(60), res)
+    its = res["iterations"]
+    assert len(its) == 10
+    g = [i["point"]["strength"] for i in its if i["point"]["form"] == "gaussian_relative"]
+    assert len(g) == 5 and len(set(g)) == 5
+    assert min(abs(s - 60) for s in g) <= 10       # closes in on the peak, not only the quarters
+    assert [i["iteration"] for i in its] == list(range(1, 11))
+
+
+def test_bisect_small_range_no_repeats():
+    import search_baselines as sb
+    seen = []
+    sb.bisect_family("pixelate_relative", 5, lambda p: seen.append(p["strength"]) or -abs(p["strength"] - 3))
+    assert len(seen) == 5 and len(set(seen)) == 5 and all(2 <= s <= 16 for s in seen)
+
+
+def test_tpe_seeded_starts_with_defaults():
+    pytest.importorskip("optuna")
+    import search_baselines as sb
+    res = _results()
+    args = types.SimpleNamespace(evals=6, seed=0, start_seed=2000)
+    init = _fake_score()(sb.sp.start_point(2000))
+    sb.run_tpe_seeded(args, _fake_score(), res, init)
+    its = res["iterations"]
+    assert len(its) == 6
+    assert [i["point"] for i in its[:3]] == sb.DEFAULTS
+    assert [i["iteration"] for i in its] == list(range(1, 7))

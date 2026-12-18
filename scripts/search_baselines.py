@@ -23,6 +23,20 @@ Called by experiments/run_one.sh (methods "random_matched" and "tpe").
                   counts as evaluation 0 but cannot be fed to the sampler. Added
                   2026-12-15 for plan 2026-12-15-b.
 
+  sweep       no search: the detector is fixed at RetinaFace with its library default
+              threshold 0.5 and padding 15 px; 5 evenly spaced strengths of relative
+              gaussian (10..150 % of face width) and 5 of relative pixelation (2..16
+              blocks) are evaluated. Deterministic. Added 2026-12-18 for plan
+              2026-12-18-a (mock review 1, M3: "a row of the audit table ties the search").
+  bisect      coarse-to-fine on strength with the same fixed detector: per relative
+              family, 3 points at the quarters of the range, then 2 points halfway
+              between the best one and its neighbours (5 evaluations per family).
+              Assumes P x U is unimodal in strength. Deterministic. Added 2026-12-18.
+  tpe_seeded  TPE whose first 3 evaluations are practitioner defaults (DEFAULTS below,
+              written before any of these runs and not taken from LLM proposals), then
+              TPE for the rest, all shown the start. Added 2026-12-18 (M3: "the
+              baselines lack the prior the model has").
+
 Same budget convention as textgrad_compact: the initial config is measured
 once and stored under "initial"; "iterations" holds the --evals new configs.
 Scoring is the identical textgrad_pipeline_v2.measure_real_performance path.
@@ -173,9 +187,88 @@ def run_tpe(args, score, results, initial_m, prior=None, detectors=None):
         record(results, done + i + 1, p, m, t0)
 
 
+FIXED_DET = {"det": "retinaface", "conf": 0.5, "pad": 15}
+SWEEP_FAMILIES = ("gaussian_relative", "pixelate_relative")
+DEFAULTS = [  # practitioner defaults for tpe_seeded, fixed 2026-12-18 before any run
+    {"det": "retinaface", "conf": 0.5, "pad": 15, "form": "gaussian_relative", "strength": 70},
+    {"det": "retinaface", "conf": 0.5, "pad": 15, "form": "pixelate_relative", "strength": 8},
+    {"det": "yunet", "conf": 0.45, "pad": 15, "form": "gaussian_absolute", "strength": 45},
+]
+
+
+def sweep_points(evals):
+    """evals // 2 evenly spaced strengths per relative family (the first family takes an odd one)."""
+    pts = []
+    for j, form in enumerate(SWEEP_FAMILIES):
+        k = evals // 2 + (evals % 2 if j == 0 else 0)
+        lo, hi = sp.FORMS[sp.form_of(form)]
+        for i in range(k):
+            s = lo if k == 1 else round(lo + i * (hi - lo) / (k - 1))
+            pts.append({**FIXED_DET, "form": form, "strength": int(s)})
+    return pts
+
+
+def run_sweep(args, score, results):
+    for i, p in enumerate(sweep_points(args.evals)):
+        t0 = time.time()
+        record(results, i + 1, p, score(p), t0)
+
+
+def bisect_family(form, n, evaluate):
+    """Coarse-to-fine on one family's strength with n evaluations; returns nothing, calls evaluate(point)."""
+    lo, hi = sp.FORMS[sp.form_of(form)]
+    seen = {}
+
+    def f(s):
+        s = int(min(hi, max(lo, round(s))))
+        if s not in seen and len(seen) < n:
+            seen[s] = evaluate({**FIXED_DET, "form": form, "strength": s})
+        return seen.get(s, float("-inf"))
+
+    for q in (0.25, 0.5, 0.75):
+        f(lo + q * (hi - lo))
+    step = (hi - lo) / 4
+    while len(seen) < n and step >= 1:
+        step /= 2
+        best = max(seen, key=seen.get)
+        for s in (best - step, best + step):
+            if len(seen) < n:
+                f(s)
+    # tiny ranges: fill any remaining budget with unseen integers nearest the best
+    while len(seen) < n and len(seen) < hi - lo + 1:
+        best = max(seen, key=seen.get)
+        cand = min((s for s in range(lo, hi + 1) if s not in seen), key=lambda s: abs(s - best))
+        f(cand)
+
+
+def run_bisect(args, score, results):
+    n = {SWEEP_FAMILIES[0]: args.evals - args.evals // 2, SWEEP_FAMILIES[1]: args.evals // 2}
+
+    def evaluate(p):
+        t0 = time.time()
+        m = score(p)
+        record(results, len(results["iterations"]) + 1, p, m, t0)
+        return m["privacy_score"] * m["utility_score"]
+
+    for form in SWEEP_FAMILIES:
+        bisect_family(form, n[form], evaluate)
+
+
+def run_tpe_seeded(args, score, results, initial_m):
+    prior = [(sp.start_point(args.start_seed), initial_m["privacy_score"] * initial_m["utility_score"])]
+    for p in DEFAULTS[:args.evals]:
+        t0 = time.time()
+        m = score(p)
+        record(results, len(results["iterations"]) + 1, p, m, t0)
+        prior.append((p, m["privacy_score"] * m["utility_score"]))
+    rest = args.evals - len(results["iterations"])
+    if rest > 0:
+        run_tpe(argparse.Namespace(**{**vars(args), "evals": rest}), score, results, initial_m, prior=prior)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--method", choices=["random_matched", "tpe", "tpe_nohaar", "lhs"], required=True)
+    ap.add_argument("--method", choices=["random_matched", "tpe", "tpe_nohaar", "lhs", "sweep", "bisect", "tpe_seeded"], required=True)
     ap.add_argument("--reid-gallery", type=Path, required=True)
     ap.add_argument("--reid-scale", type=float, default=1.0)
     ap.add_argument("--evals", type=int, default=10)
@@ -203,6 +296,12 @@ def main() -> None:
         run_random(args, score, results)
     elif args.method == "lhs":
         run_lhs(args, score, results)
+    elif args.method == "sweep":
+        run_sweep(args, score, results)
+    elif args.method == "bisect":
+        run_bisect(args, score, results)
+    elif args.method == "tpe_seeded":
+        run_tpe_seeded(args, score, results, initial_m)
     else:
         run_tpe(args, score, results, initial_m,
                 detectors=[d for d in sp.DETECTORS if d != "haar_cascade"] if args.method == "tpe_nohaar" else None)

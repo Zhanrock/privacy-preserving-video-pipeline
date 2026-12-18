@@ -14,6 +14,10 @@ read EVALS SAMPLE TEMP OFF SSB < <(python -c "import json;p=json.load(open('expe
 TAG=${M}_x${S}_r${R}
 SEED=$((R + OFF))
 START=""; [[ "$SSB" != "none" ]] && START="--start-seed $((SSB + R))"
+# Optional plan key "start_seeds" (2026-12-18): an explicit start seed per repeat, so a new baseline can reuse the
+# starts of several earlier runs (here 14-a, 14-b and 15-a, the runs behind the 10-evaluation claim).
+SS=$(python -c "import json,sys;p=json.load(open('experiments/plan.json'));s=p.get('start_seeds');print(s[$R] if s else '')")
+[[ -n "$SS" ]] && START="--start-seed $SS"
 G="--reid-gallery data/reid_gallery --reid-scale $S --sample-size $SAMPLE"
 case $M in
   random)           python scripts/random_search_baseline.py $G --evals $EVALS --seed $SEED --out $O/$TAG.json ;;
@@ -62,7 +66,7 @@ case $M in
   opro_explore_trained)  # LLM; queued until the budget allows
                     bash scripts/fetch_heldout.sh
                     PRIVGRAD_MAX_USD=${PRIVGRAD_MAX_USD_OPRO:-0.065} python scripts/opro_search.py --attacker trained --iterations $EVALS $G --temperature $TEMP --dedup 2 --explore 3 --name opro_explore_trained $START --out $O/$TAG.json ;;
-  random_matched|tpe|tpe_nohaar|lhs) python scripts/search_baselines.py --method $M --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
+  random_matched|tpe|tpe_nohaar|lhs|sweep|bisect|tpe_seeded) python scripts/search_baselines.py --method $M --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
   *) echo "unknown method $M"; exit 2 ;;
 esac
 test -f $O/$TAG.json

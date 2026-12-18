@@ -347,3 +347,27 @@ Pre-registered before the run. No LLM jobs.
   - Secondary: re-ID of the tuned settings with a bootstrap interval over the 25 people; trained against clear gallery; linking the 3 frames of a track against single frames; clear-face rate.
   - Only 25 people: differences between searchers are not tested on it.
 - 60 jobs, expected at most 2 h each.
+
+## 2026-12-18 — results of 2026-12-17-c (`results/2026-12-17-c/analysis.md`)
+- **Primary test passes.** On all 1,680 LFW people, best of 10 evaluations, ArcFace with clear gallery, 25 repeats: 96 px opro_dedup 0.690 against tpe 0.571 (p 0.0001)
+  and random_matched 0.479 (p 0.0012); 29 px 0.724 against 0.602 (p 0.0005) and 0.566 (p 0.035). The 10-evaluation claim may stay, worded for 1,680 people.
+- Trained attacker, same comparison: all four p below 0.0001. Weaker with other recognizers: FaceNet against TPE p 0.17 (96 px) and 0.053 (29 px), SFace 0.13 and 0.053
+  with the clear gallery (trained gallery: SFace p 0.004 and 0.0003, FaceNet 0.14 and 0.035).
+- At 20 evaluations (10 repeats) the proposer ties TPE and random with the clear gallery, as in 17-b.
+- FaceNet half of 17-b: no 20-evaluation lead at 96 px (p 0.14 to 0.26); at 29 px TPE is ahead (0.794 against 0.736).
+- **ChokePoint carry-over rule fails at native size**: rank correlation of trained re-ID LFW vs ChokePoint 0.589 (rule 0.8); holds at 29 px (0.846).
+  Detection collapses on ChokePoint: the tuned settings keep 1.7 % (native, 66 px faces) and 3.0 % (29 px) of faces detectable, against 81 % and 83 % on LFW.
+  Relative gaussian 50 % keeps 98.9 % of LFW faces and 26.9 % of ChokePoint faces, so face size alone does not explain it. Possible artefacts not yet ruled out
+  (crop and padding of the 66 px video faces, colour, motion blur): `chokepoint_check`, next free run.
+- No API cost. Budget unchanged: $11.85 of $12.50 spent.
+
+## 2026-12-18-a — free: no-search and seeded baselines at 10 evaluations (mock review 1, M3)
+Pre-registered before the run. No LLM jobs.
+- New methods in `scripts/search_baselines.py`, objective unchanged (100 tuning people, ArcFace, clear gallery):
+  - **sweep**: RetinaFace at its library default 0.5, padding 15, 5 evenly spaced strengths each of relative gaussian (10..150 %) and relative pixelation (2..16 blocks).
+  - **bisect**: same detector, coarse-to-fine on strength, 5 evaluations per relative family.
+  - **tpe_seeded**: TPE whose first 3 evaluations are fixed practitioner defaults (`DEFAULTS`, written before the run, not taken from LLM output), then 7 TPE steps.
+- 10 evaluations, 25 repeats with the starts of 14-a, 14-b and 15-a (plan key `start_seeds`), so every repeat pairs with an opro_dedup search on the same start. Both sizes. 150 jobs, about 10 min each.
+- **Primary (run 2026-12-18-b, rescoring on all 1,680 LFW people with `eval_scaled.py`)**: opro_dedup against each of sweep, bisect and tpe_seeded at 10 evaluations,
+  ArcFace with clear gallery, one-sided Mann–Whitney at 5 % per size. Rule: if any of the three is not beaten at a size, the searcher is no longer a main contribution
+  at that size and moves to one subsection. Trained attacker and the 100-person scores of this run are reported next to it whatever they show.
