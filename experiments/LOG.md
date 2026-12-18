@@ -371,3 +371,22 @@ Pre-registered before the run. No LLM jobs.
 - **Primary (run 2026-12-18-b, rescoring on all 1,680 LFW people with `eval_scaled.py`)**: opro_dedup against each of sweep, bisect and tpe_seeded at 10 evaluations,
   ArcFace with clear gallery, one-sided Mann–Whitney at 5 % per size. Rule: if any of the three is not beaten at a size, the searcher is no longer a main contribution
   at that size and moves to one subsection. Trained attacker and the 100-person scores of this run are reported next to it whatever they show.
+
+## 2026-12-18-b — free: the registered M3 test on all LFW people; ChokePoint crop-format check (mock review 1, M1)
+Pre-registered before the run (analysis code `scripts/analyze_18b.py` committed with this entry). No LLM jobs.
+- **scaled_base10** (`eval_scaled.py --budgets 10 --methods sweep bisect tpe_seeded`): best of 10 of every 18-a search, rescored on all 1,680 LFW people,
+  ArcFace, FaceNet, SFace, same attackers as `scaled`. opro_dedup's best of 10 on the same 25 starts is taken from 17-c (`scaled_short`); scoring is per
+  setting and deterministic, which the analysis checks on the clear-face row both runs score.
+  - **Primary** (as registered in 18-a): opro_dedup against each of sweep, bisect, tpe_seeded, ArcFace with clear gallery, one-sided Mann–Whitney at 5 %
+    per size. If any of the three is not beaten at a size, the searcher is no longer a main contribution at that size and moves to one subsection.
+  - Reported whatever they show: trained attacker, FaceNet, SFace, paired wins over the 25 starts, means next to medians (on 100 people the
+    proposer's 96 px mean was below all three baselines although the test passed).
+- **chokepoint_check** (`scripts/chokepoint_check.py`, detection only): the 17-c collapse (tuned settings keep 1.7 % / 3.0 % of ChokePoint faces detectable)
+  may come from the crop format: ChokePoint probes are tight 96x96 crops, LFW photos have context around the face. Every setting of `chokepoint`
+  (audit grid + best of 2026-12-16-a) is re-detected on ChokePoint crops with replicated and with constant borders, on LFW photos at the probes'
+  face width (`lfw_full`), and on the same LFW photos cut to ChokePoint's crop format (`lfw_tight`). Sharpness (Laplacian variance) of clear faces too.
+  - **Primary**, per size: mean detection of the tuned settings on `lfw_tight` below 0.20 (with `lfw_full` above 0.50) -> the collapse is put down to
+    the crop format and 4.7 says the video result does not show a property of video; 0.50 or more -> it is a property of the video faces;
+    otherwise inconclusive. Sanity: `cp_replicate` within 0.02 of 17-c's ChokePoint detection rate per setting.
+- `eval_scaled.py` now writes a complete, empty result when a part has no setting (18-b has 5 to 6 settings in 10 parts).
+- 40 jobs, expected under 1 h each.

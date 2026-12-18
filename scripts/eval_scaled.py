@@ -181,6 +181,9 @@ def main() -> None:
         print(f"{spec.key}: utility {r['utility']:.3f} " + " | ".join(
             f"{k} " + " ".join(f"{a}={x['acc']:.3f}" for a, x in v.items()) for k, v in r["recognizers"].items())
             + f" [{time.time() - t0:.0f}s]", flush=True)
+    if not mine:                                          # more parts than settings: an empty part is complete
+        res["complete"] = True
+        args.out.write_text(json.dumps(res, default=str))
     print(f"saved {args.out}")
 
 
