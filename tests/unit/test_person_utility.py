@@ -1,0 +1,57 @@
+"""Person-level utility (mock review 1, M4; 2026-12-19): matching and YOLOX decoding."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+import eval_person_utility as pu  # noqa: E402
+
+
+def test_iou():
+    assert pu.iou_xyxy([0, 0, 10, 10], [0, 0, 10, 10]) == 1.0
+    assert pu.iou_xyxy([0, 0, 10, 10], [10, 10, 20, 20]) == 0.0
+    assert abs(pu.iou_xyxy([0, 0, 10, 10], [5, 0, 15, 10]) - 50 / 150) < 1e-9
+
+
+def test_agreement_one_to_one():
+    ref = [[0, 0, 10, 10], [20, 20, 30, 30]]
+    assert pu.agreement(ref, ref) == 2
+    assert pu.agreement(ref, [[0, 0, 10, 10]]) == 1
+    assert pu.agreement(ref, [[0, 0, 10, 10], [1, 1, 10, 10]]) == 1   # one test box per reference box
+    assert pu.agreement(ref, []) == 0
+    assert pu.agreement([], ref) == 0
+
+
+def test_grid_layout():
+    assert pu.GRIDS.shape == (8400, 2) and pu.STRIDES.shape == (8400, 1)
+    assert tuple(pu.GRIDS[0]) == (0, 0) and tuple(pu.GRIDS[1]) == (1, 0)     # x runs fastest
+    assert pu.STRIDES[6399, 0] == 8 and pu.STRIDES[6400, 0] == 16
+
+
+def test_decode_one_person():
+    raw = np.full((8400, 85), -10.0, np.float32)
+    raw[:, 4:] = 0.0
+    i = 6400 + 10 * 40 + 20                       # stride 16, cell x=20, y=10
+    raw[i, :2] = 0.5                              # centre (20.5*16, 10.5*16) = (328, 168)
+    raw[i, 2:4] = np.log(4.0)                     # 64 x 64
+    raw[i, 4] = 0.9
+    raw[i, 5] = 0.9                               # person
+    raw[i + 1, 4], raw[i + 1, 6] = 0.9, 0.9       # a confident bicycle is ignored
+    b = pu.yolox_decode(raw, ratio=0.5)
+    assert len(b) == 1
+    assert np.allclose(b[0], [(328 - 32) / 0.5, (168 - 32) / 0.5, (328 + 32) / 0.5, (168 + 32) / 0.5])
+
+
+def test_decode_nms():
+    raw = np.zeros((8400, 85), np.float32)
+    raw[:, 2:4] = np.log(4.0)
+    raw[0, 4] = raw[0, 5] = 0.95
+    raw[1, 4] = raw[1, 5] = 0.9                   # neighbour cell, heavy overlap -> suppressed
+    assert len(pu.yolox_decode(raw, 1.0)) == 1
+
+
+def test_hog_runs():
+    im = np.full((480, 640, 3), 127, np.uint8)
+    assert pu.Hog()(im) == []

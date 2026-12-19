@@ -413,3 +413,30 @@ Pre-registered before the run. No LLM jobs.
 - **Use**: recompute the 29 px privacy-utility score of every setting in `scaled_short` (17-c) and `scaled_base10` (18-b) with this recall in place of the >= 40 px recall, and repeat the
   18-b primary comparison at 29 px. Reported in 4.6 next to the registered result whatever it shows; it does not replace the registered 18-b outcome.
 - 3 jobs (plus skipped cells), expected under 1 h each.
+
+## 2026-12-19 — results of 2026-12-19-a (`scripts/analyze_19a.py`, run on results of 17-a, 17-c, 18-b, 19-a)
+- Recall on WIDER FACE val faces of 20-39 px (4,420 faces) against faces of at least 40 px (3,263 faces, 17-a): YuNet 0.841 vs 0.921 at 0.5,
+  RetinaFace 0.909 vs 0.961 at 0.5, Haar 0.160 vs 0.513. The replay shortcut matches a direct run (YuNet 0.709, RetinaFace 0.836 at 0.6).
+- **Registered use (29 px, all 1,680 LFW people, best of 10, ArcFace, clear gallery), with the 20-39 px recall in place of the search's recall:**
+  opro_dedup 0.668 does not beat sweep or bisect (0.700, p 0.9997) nor tpe_seeded (0.764, p 1.00). The registered 18-b outcome stands
+  (it already failed at 29 px); with small-face recall the proposer is now behind every baseline at 29 px, not tied.
+- Why: 20 of the proposer's 25 best settings use YuNet, which loses more recall on small faces (mean recall of the chosen detector/threshold
+  0.917 -> 0.847) than RetinaFace, which all baseline winners use (0.931 -> 0.909).
+- Reported whatever it shows: **trained attacker at 29 px**, the one cell where the proposer still won: with small-face recall it beats
+  sweep/bisect (0.626 vs 0.603, p 0.003) but **no longer tpe_seeded (0.618, p 0.11)**. FaceNet and SFace: proposer behind or not ahead everywhere.
+  With the >= 40 px full-WIDER recall (17-a) instead, ArcFace clear: 0.730 vs sweep/bisect 0.739 (p 0.69), tpe_seeded 0.807.
+- No API cost.
+
+## 2026-12-19-b — free: person-level utility (mock review 1, M4)
+Pre-registered before the run (analysis code `scripts/analyze_19b.py` committed with this entry). No LLM jobs.
+- **person_utility** (`scripts/eval_person_utility.py`): 400 WIDER FACE val images (recall listing, seed 42, longer side 640 px). Every annotated face
+  of at least 8 px is anonymized with the setting (ground-truth boxes, so detector misses do not enter: worst case for utility). Person detectors:
+  YOLOX-S (COCO, OpenCV model zoo ONNX, person score >= 0.5, NMS 0.45) if its model downloads on the runner, and OpenCV's HOG pedestrian detector always.
+  Agreement = share of clear-image person boxes found again (IoU >= 0.5, one-to-one) on the anonymized image; also the count ratio.
+- Settings: audit grid, best configuration of every search in 16-a and 18-a at both face scales, and the three practitioner defaults of 18-a (103 settings, 10 parts).
+- **Primary**: mean agreement of the primary detector (YOLOX-S; HOG if YOLOX is missing or fails its self-check) over the tuned settings and,
+  separately, over the three defaults. >= 0.95 -> the paper may say person detection is essentially unchanged; < 0.90 -> the paper reports a
+  person-level utility cost; otherwise the number is reported without a qualitative claim. Self-check: YOLOX used only if >= 50 % of its
+  clear-image person boxes contain an annotated face centre. Sanity: clear row agreement 1.0.
+- ChokePoint full frames are not used: the archive we fetch (P1E) holds face crops only.
+- 10 jobs, expected under 1 h each.
