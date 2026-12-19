@@ -9,6 +9,11 @@ drops detections (non-maximum suppression is greedy by score, so a box that surv
 0.3 survives at any threshold below its own score), so all thresholds come from one pass.
 The shortcut is checked against a direct run at 0.6 on a small sample. Haar has no threshold.
 Same image scaling, 40 px face minimum and IoU rule as benchmark_detectors.run_detector.
+
+2026-12-19 (mock review 1, S1): --min-px / --max-px restrict the ground truth to a face-size
+band after scaling (method "recall_small": 20-40 px), so the 29 px privacy score can use the
+recall of faces near that size. With a band, every val image with a face of at least
+--min-px raw pixels is listed (the default list needs one of 40 px).
 """
 
 from __future__ import annotations
@@ -49,11 +54,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--part", type=int, required=True, help="index into DETECTORS")
     ap.add_argument("--max-images", type=int, default=100000)
+    ap.add_argument("--min-px", type=int, default=None, help="face size floor after scaling (default 40)")
+    ap.add_argument("--max-px", type=int, default=None, help="face size ceiling after scaling, exclusive")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
 
+    import functools
     import textgrad_pipeline_v2 as tgp
-    from benchmark_detectors import run_detector
+    import benchmark_detectors as bd
     from privacy_pipeline.anonymizer.detectors import create_face_detector
 
     name = DETECTORS[args.part]
@@ -65,11 +73,19 @@ def main() -> None:
             kw["model_path"] = yunet
         return create_face_detector(name, padding=0, **kw)
 
-    sample = tgp._load_grounding_sample(args.max_images, 42)
+    banded = args.min_px is not None or args.max_px is not None
+    run_detector = functools.partial(bd.run_detector, min_face_px=args.min_px, max_face_px=args.max_px)
+    if banded:
+        gt = bd.parse_widerface_gt(bd.WIDER_VAL_GT)
+        sample = bd.load_entries(gt, bd.WIDER_VAL_IMAGES, max_images=args.max_images, seed=42,
+                                 min_raw_px=args.min_px)
+    else:
+        sample = tgp._load_grounding_sample(args.max_images, 42)
     keep = ("overall_recall", "total_gt_faces", "total_tp", "images_tested")
     rec = Recorder(build(0.3))
     first = run_detector(rec, sample)
-    res = {"method": "recall_full", "detector": name, "n_listed": len(sample), "curve": {}, "check": None,
+    res = {"method": "recall_small" if banded else "recall_full", "detector": name,
+           "band_px": [args.min_px, args.max_px] if banded else None, "n_listed": len(sample), "curve": {}, "check": None,
            "per_image_at_0.3": [[x["tp"], x["total_gt"]] for x in first["per_image"]]}
     confs = [None] if name == "haar_cascade" else [round(0.3 + 0.01 * i, 2) for i in range(61)]
     if confs == [None]:

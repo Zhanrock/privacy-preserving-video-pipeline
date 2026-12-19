@@ -62,6 +62,9 @@ case $M in
   recall_full)      # free: detector recall on all of WIDER FACE val; one detector per repeat, face scale does not matter
                     if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R < 3 )); then python scripts/eval_recall_full.py --part $R --out $O/$TAG.json
                     else echo '{"method": "recall_full", "skipped": true}' > $O/$TAG.json; fi ;;
+  recall_small)     # free (2026-12-19, review S1): recall of WIDER FACE val faces 20-40 px after scaling, one detector per repeat
+                    if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R < 3 )); then python scripts/eval_recall_full.py --part $R --min-px 20 --max-px 40 --out $O/$TAG.json
+                    else echo '{"method": "recall_small", "skipped": true}' > $O/$TAG.json; fi ;;
   chokepoint_probe) # free: archive layout of the candidate second dataset (CC BY-NC 4.0); one job does the work
                     if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R == 0 )); then
                       mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files

@@ -390,3 +390,26 @@ Pre-registered before the run (analysis code `scripts/analyze_18b.py` committed 
     otherwise inconclusive. Sanity: `cp_replicate` within 0.02 of 17-c's ChokePoint detection rate per setting.
 - `eval_scaled.py` now writes a complete, empty result when a part has no setting (18-b has 5 to 6 settings in 10 parts).
 - 40 jobs, expected under 1 h each.
+
+## 2026-12-19 — results of 2026-12-18-b (`scripts/analyze_18b.py`, run on results of 14-a, 14-b, 15-a, 17-c, 18-a, 18-b)
+- Sanity holds: the clear-face row is identical in 17-c and 18-b at both sizes; `cp_replicate` matches 17-c's ChokePoint detection exactly (max difference 0.000).
+- **Registered M3 test fails at both sizes.** All 1,680 LFW people, best of 10, ArcFace with clear gallery, one-sided Mann–Whitney:
+  - 96 px: opro_dedup 0.690 (median 0.734) beats sweep and bisect (both 0.675, p < 0.0001; ahead on 22 of 25 paired starts) but **not tpe_seeded 0.763 (p 1.00; proposer ahead on 2 of 25)**.
+  - 29 px: opro_dedup 0.724 does **not** beat sweep or bisect (0.717, p 0.068) nor tpe_seeded 0.782 (p 1.00; ahead on 0 of 25).
+  - By the rule registered in 18-a, the searcher is no longer a main contribution at either size and moves to one subsection.
+- Why tpe_seeded wins: its best of 10 is its **first fixed default** (RetinaFace 0.5, padding 15, relative gaussian 70 %) in 22 of 25 searches at 96 px and 24 of 25 at 29 px.
+  The defaults were written on 2026-12-18 before any run that scored them, but after earlier results had been seen, so they are not free of hindsight; say so wherever they appear.
+- Reported whatever they show: trained attacker 96 px opro_dedup 0.577 vs tpe_seeded 0.610 (p 0.98), sweep/bisect 0.577; **29 px trained: opro_dedup 0.678 beats tpe_seeded 0.633 (p 0.0001) and sweep/bisect 0.618 (p < 0.0001)**.
+  FaceNet and SFace: proposer beats sweep/bisect at both sizes (p <= 0.0015) and loses to tpe_seeded everywhere except SFace trained at 29 px (0.730 vs 0.743, p 0.95).
+- **chokepoint_check: inconclusive at both sizes under the registered rule.** Tuned settings, mean detection: 96 px (66 px faces) cp_replicate 0.017, cp_constant 0.009, lfw_full 0.235, lfw_tight 0.143;
+  29 px cp 0.030 / 0.004, lfw_full 0.415, lfw_tight 0.305. The rule needed lfw_full above 0.50 for a crop-format verdict. Exploratory: LFW faces shrunk to ChokePoint's face width already lose most
+  detections (0.235 at 66 px), tight cropping costs a further third, and ChokePoint frames are about half as sharp (Laplacian median 105 vs 235), so size, crop and sharpness all contribute.
+- No API cost.
+
+## 2026-12-19-a — free: small-face recall (mock review 1, S1)
+Pre-registered before the run. No LLM jobs.
+- **recall_small** (`eval_recall_full.py --min-px 20 --max-px 40`): recall of YuNet, RetinaFace and Haar on WIDER FACE val faces whose sides are 20 to 39 px after scaling to 640 px,
+  over the same threshold grid as `recall_full`. Every val image with a face of at least 20 raw pixels is listed. One detector per repeat, scale 1 only.
+- **Use**: recompute the 29 px privacy-utility score of every setting in `scaled_short` (17-c) and `scaled_base10` (18-b) with this recall in place of the >= 40 px recall, and repeat the
+  18-b primary comparison at 29 px. Reported in 4.6 next to the registered result whatever it shows; it does not replace the registered 18-b outcome.
+- 3 jobs (plus skipped cells), expected under 1 h each.

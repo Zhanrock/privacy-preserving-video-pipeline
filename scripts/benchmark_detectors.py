@@ -191,7 +191,14 @@ def run_detector(
     entries: List[Tuple[Path, List[Dict]]],
     iou_thresh: float = 0.5,
     max_dim: int = 640,
+    min_face_px: Optional[int] = None,
+    max_face_px: Optional[int] = None,
 ) -> Dict[str, Any]:
+    """min_face_px defaults to MIN_FACE_PX. max_face_px (exclusive, 2026-12-19) restricts the
+    ground truth to a size band, e.g. 20-40 px for small-face recall (mock review 1, S1). An
+    image whose faces all fall outside the band is skipped, as with the 40 px floor."""
+    lo = MIN_FACE_PX if min_face_px is None else min_face_px
+    hi = max_face_px
     per_image = []
     latencies = []
 
@@ -221,7 +228,7 @@ def run_detector(
              "w": max(1, int(f["w"]*scale)), "h": max(1, int(f["h"]*scale)),
              "blur": f["blur"], "occlusion": f["occlusion"]}
             for f in gt_faces
-            if int(f["w"]*scale) >= MIN_FACE_PX and int(f["h"]*scale) >= MIN_FACE_PX
+            if in_band(int(f["w"]*scale), int(f["h"]*scale), lo, hi)
         ]
         if not scaled_gt:
             continue  # skip images where all faces are sub-pixel after scaling
@@ -266,6 +273,11 @@ def run_detector(
 # Stratified image sampler
 # ---------------------------------------------------------------------------
 
+def in_band(w: int, h: int, lo: int, hi: Optional[int] = None) -> bool:
+    """Both sides at least lo; if hi is given, the larger side below hi."""
+    return w >= lo and h >= lo and (hi is None or max(w, h) < hi)
+
+
 MIN_FACE_PX = 40  # faces smaller than this after scaling are excluded from evaluation.
                   # Sub-40px faces cannot identify an individual (no privacy risk)
                   # and are below Haar's minSize=(30,30) by design.
@@ -288,8 +300,10 @@ def load_entries(
     max_images: int,
     seed: int,
     max_dim: int = 640,
+    min_raw_px: Optional[int] = None,
 ) -> List[Tuple[Path, List[Dict]]]:
     rng = random.Random(seed)
+    floor = MIN_FACE_PX if min_raw_px is None else min_raw_px
 
     # Estimate scale for each image (approximate — actual scale set per-image in run_detector)
     # Pre-filter: only keep images that have >= 1 face detectable at max_dim
@@ -298,7 +312,7 @@ def load_entries(
     # where the largest GT face is still tiny (w<20 and h<20 in raw pixels).
     valid = {
         k: v for k, v in gt.items()
-        if any(f["w"] >= MIN_FACE_PX and f["h"] >= MIN_FACE_PX for f in v)
+        if any(f["w"] >= floor and f["h"] >= floor for f in v)
     }
 
     by_cat: Dict[str, List[str]] = {}
