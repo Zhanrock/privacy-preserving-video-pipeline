@@ -463,3 +463,29 @@ Pre-registered before the run (analysis code `scripts/analyze_20a.py` committed 
 - **S3 capped view** (block 2 of `analyze_20a.py`, existing files of 17-c and 18-b, descriptive, no test): per method, share of best-of-10 settings whose end-to-end ArcFace re-identification
   (plain and trained) is at most 5 / 10 / 20 %, and their mean U. Note: the block was smoke-tested on the committed files (its first output line seen) a few minutes before this entry was committed;
   it carries no decision rule, so nothing depends on that.
+
+## 2026-12-20 — results of 2026-12-20-a (`scripts/analyze_20a.py`, run on results of 17-c, 18-b, 19-b, 20-a)
+- All 10 jobs complete, no errors. Sanity holds: overall agreement of every setting equals 19-b (max difference 0.0000, YOLOX and HOG).
+- YOLOX reference person boxes by the widest anonymized face inside them: none 167, < 16 px 90, 16-39 px 579, >= 40 px 429.
+- **Registered outcome: the loss is not local.** YOLOX, tuned settings (83), mean agreement: none **0.885** (< 0.90), < 16 px 0.652, 16-39 px 0.620, >= 40 px 0.638; IoU 0.3 overall 0.675.
+  People whose face is anonymized lose about a third of their boxes whatever the face size; people with no anonymized face in their box still lose about a ninth.
+- Reported whatever it shows: defaults none 0.872, < 16 px 0.711, 16-39 px 0.611, >= 40 px 0.594. **HOG is local and grows with face size**: tuned none 0.901, 0.658, 0.518, 0.331 (few HOG boxes have small faces: 14, 75, 26 in the face bins).
+  IoU 0.3 changes little (YOLOX 0.663 -> 0.675), so the lost boxes are missing, not shifted.
+- S3 capped view (block 2, descriptive, existing files of 17-c and 18-b, best of 10, 1,680 people, ArcFace, missed faces counted as clear), trained attacker:
+  96 px no method's best at or below 20 % (means: proposer 29.2 %, sweep/bisect 22.5 %, seeded TPE 31.5 %); 29 px proposer 20/25 at or below 20 % (U 0.810), sweep/bisect 0/25 (20.9 %), seeded TPE 0/25 (28.0 %).
+  Plain attacker: no best setting at 5 %; at 10 % sweep/bisect 25/25 at both sizes, proposer 0/25 and 5/25, seeded TPE 0/25 and 1/25.
+- No API cost.
+
+## 2026-12-20-b — free: split-half tuning on ChokePoint (mock review 1, M1)
+Pre-registered before the run (analysis code `scripts/analyze_20b.py` committed with this entry; smoke-tested only on 17-c files with made-up detection flags). No LLM jobs.
+- **chokepoint_split** (`eval_chokepoint.py --extra 60 --extra-seed 2020 --recognizers arcface`): ChokePoint P1E as in 17-c (3 frames per track, stills as gallery, 1,680 LFW
+  distractors), both sizes. Candidates: audit grid, the best configurations of 16-a and 18-a, and 60 random anonymization settings from `search_space.sample` (detector part ignored:
+  probes are found by the fixed YuNet). New: per-probe re-detection flags. 20 parts per size, 40 jobs, expected under 1 h each.
+- **Score** on a set of portal people: P = 1 - (e - chance)/(clear - chance) with e the trained attacker's frame accuracy (ArcFace) and recall 1, U = re-detection rate, score P x U.
+- **Primary** (200 random half splits of the 25 people, seed 0): choose the best candidate on half A, score it on half B ("CP-tuned"); compare with the mean half-B score of the LFW-tuned
+  best configurations (16-a and 18-a searches). CP-tuned above in >= 95 % of splits and by >= 0.10 on average -> "tuning on the camera's own footage transfers to unseen people on that camera
+  and beats tuning on LFW"; above in < 50 % -> "camera-specific tuning does not help"; otherwise no qualitative claim.
+- Reported whatever they show: the same against the default gaussian_r70_p15; half-B trained re-ID (frames and tracks) and re-detection of the CP-tuned choice (its residual risk);
+  optimism (half A minus half B); how often each candidate is chosen. Sanity: clear re-detection 1.0; shared settings equal 17-c's trained re-ID within 0.005.
+- Expected beforehand (written now so it cannot be fitted later): the LFW-tuned settings re-detect almost nothing on ChokePoint (17-c), so the primary will likely pass; the informative numbers
+  are the gap to the default and the re-ID the camera-tuned choice leaves.

@@ -59,6 +59,14 @@ case $M in
                     mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
                     for f in P1E Still; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 5 --retry-delay 20 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
                     python scripts/eval_chokepoint.py --faces /tmp/cp/P1E.tar.xz --stills /tmp/cp/Still.tar.xz --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts 10 --runs results/2026-12-16-a --out $O/$TAG.json ;;
+  chokepoint_split) # free (2026-12-20-b, review M1): candidates for split-half tuning on ChokePoint (audit grid, LFW-tuned bests of 16-a and 18-a,
+                    # 60 random anonymization settings), ArcFace only, per-probe re-detection flags stored; analysis in scripts/analyze_20b.py
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                    for f in P1E Still; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 5 --retry-delay 20 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                    P=$(python -c "import json;print(json.load(open('experiments/plan.json'))['repeats'])")
+                    python scripts/eval_chokepoint.py --faces /tmp/cp/P1E.tar.xz --stills /tmp/cp/Still.tar.xz --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S \
+                      --part $R --parts $P --recognizers arcface --extra 60 --extra-seed 2020 --runs results/2026-12-16-a results/2026-12-18-a --out $O/$TAG.json ;;
   recall_full)      # free: detector recall on all of WIDER FACE val; one detector per repeat, face scale does not matter
                     if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R < 3 )); then python scripts/eval_recall_full.py --part $R --out $O/$TAG.json
                     else echo '{"method": "recall_full", "skipped": true}' > $O/$TAG.json; fi ;;

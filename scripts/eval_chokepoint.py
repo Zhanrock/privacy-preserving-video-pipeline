@@ -123,6 +123,27 @@ def score(probe, probe_person, tracks, still_c, still_a, lfw_c, lfw_a, folds) ->
     return out
 
 
+def extra_settings(k: int, seed: int, have: set) -> list:
+    """k distinct random anonymization settings (method, strength, mode, padding) drawn with search_space.sample, skipping keys
+    already in `have`; the detector part of a draw is ignored, because probes are found by the fixed YuNet detector."""
+    import random
+
+    import search_space as ss
+    import textgrad_pipeline_v2 as tgp
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+
+    rng, out, seen, tries = random.Random(seed), [], set(have), 0
+    while len(out) < k and tries < 50 * max(k, 1):
+        tries += 1
+        d = tgp.parse_config_to_detector_spec(ss.text(ss.sample(rng)))
+        s = AnonSpec(d["blur_method"], d["blur_strength"], d["blur_mode"], d["padding"])
+        if s.key in seen:
+            continue
+        seen.add(s.key)
+        out.append((s, [{"run": "random_candidates", "seed": seed, "i": len(out)}]))
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--faces", type=Path, required=True)
@@ -134,6 +155,9 @@ def main() -> None:
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
     ap.add_argument("--max-minutes", type=float, default=150)
+    ap.add_argument("--extra", type=int, default=0,
+                    help="add this many random anonymization settings from search_space.sample (2026-12-20-b, split-half tuning)")
+    ap.add_argument("--extra-seed", type=int, default=2020)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     t0 = time.time()
@@ -222,12 +246,13 @@ def main() -> None:
         d = T._detect(a)
         return (T._align(a, d[1]) if d is not None else T._crop(a, box)), d is not None and _iou(d[0], box) >= 0.5
 
-    todo = settings(args.runs, args.reid_scale)
+    todo = settings(args.runs, args.reid_scale) + extra_settings(args.extra, args.extra_seed,
+                                                                 {s.key for s, _ in settings(args.runs, args.reid_scale)})
     res = {"method": "chokepoint", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_without_still": len(no_still), "n_probes": len(items),
            "n_tracks": int(track.max() + 1), "n_lost": lost, "n_distractors": n, "native_face_px": native_px,
            "median_face_px": px, "head": HEAD, "missing_recognizers": missing, "probe_person": who.tolist(),
-           "probe_track": track.tolist(), "complete": False, "results": []}
+           "probe_track": track.tolist(), "extra": args.extra, "extra_seed": args.extra_seed, "complete": False, "results": []}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     mine = todo[args.part::args.parts]
     if mine and mine[0][0].method != "clear":
@@ -239,7 +264,7 @@ def main() -> None:
         pc = [anon_crop(x, b, spec) for x, b in items]
         lc = [anon_crop(x[0], x[1], spec)[0] for pair in zip(*lfw_small) for x in pair]
         sc = [anon_crop(x[0], x[1], spec)[0] for x in ref_small]
-        r = {"spec": asdict(spec), "key": spec.key, "utility": float(np.mean([f for _, f in pc])),
+        r = {"spec": asdict(spec), "key": spec.key, "utility": float(np.mean([f for _, f in pc])), "det": pack([f for _, f in pc]),
              "searches": searches, "recognizers": {}}
         for name, e in emb.items():
             r["recognizers"][name] = score(e([c for c, _ in pc]), who, track, still_c[name], e(sc), lfw_c[name],
