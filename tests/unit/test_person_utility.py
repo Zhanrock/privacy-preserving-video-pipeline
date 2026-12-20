@@ -55,3 +55,20 @@ def test_decode_nms():
 def test_hog_runs():
     im = np.full((480, 640, 3), 127, np.uint8)
     assert pu.Hog()(im) == []
+
+
+def test_matched_indices():
+    ref = [[0, 0, 10, 10], [20, 20, 30, 30]]
+    assert pu.matched(ref, [[20, 20, 30, 30]]) == {1}
+    assert pu.matched(ref, [[0, 0, 10, 12]], 0.5) == {0}
+    assert pu.matched(ref, [[0, 0, 10, 25]], 0.5) == set()
+    assert pu.matched(ref, [[0, 0, 10, 25]], 0.3) == {0}           # IoU 0.4
+
+
+def test_face_bin():
+    person = [0, 0, 100, 200]
+    assert pu.face_bin(person, []) == "none"
+    assert pu.face_bin(person, [(150, 10, 30, 30)]) == "none"       # centre outside the person box
+    assert pu.face_bin(person, [(40, 10, 10, 10)]) == "small"
+    assert pu.face_bin(person, [(40, 10, 20, 20)]) == "mid"
+    assert pu.face_bin(person, [(40, 10, 10, 10), (30, 5, 40, 40)]) == "large"   # widest face decides

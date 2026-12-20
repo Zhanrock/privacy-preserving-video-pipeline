@@ -440,3 +440,26 @@ Pre-registered before the run (analysis code `scripts/analyze_19b.py` committed 
   clear-image person boxes contain an annotated face centre. Sanity: clear row agreement 1.0.
 - ChokePoint full frames are not used: the archive we fetch (P1E) holds face crops only.
 - 10 jobs, expected under 1 h each.
+
+## 2026-12-20 — results of 2026-12-19-b (`scripts/analyze_19b.py`, run on results of 19-b)
+- All 10 jobs complete, no errors. YOLOX-S downloaded and passed its self-check (86.8 % of its 1,265 clear-image person boxes contain an annotated face centre), so it is the primary detector.
+  366 of the 400 listed images loaded, 1,933 faces anonymized; HOG finds 290 reference persons. Sanity holds: clear row agreement 1.000 for both detectors.
+- **Registered outcome: person-level utility cost.** YOLOX agreement with clear-image person boxes (IoU >= 0.5): tuned settings (83) mean **0.663** (min 0.496), count ratio 0.695;
+  the three practitioner defaults mean **0.647** (min 0.602); audit grid (17) 0.606. Both below the registered 0.90 -> the paper reports a person-level utility cost.
+- Reported whatever it shows: HOG agreement 0.739 (tuned) / 0.739 (defaults), but its count ratio is about 1.10 (anonymization adds HOG false positives). The weakest audit setting,
+  gaussian 30 % of face width, keeps 0.892 (YOLOX); the default gaussian 70 % keeps 0.725; pixelation with 8 blocks 0.613; solid mask 0.591.
+- Caveat for the paper: ground-truth face boxes (every face >= 8 px) are anonymized, so faces a real detector would miss are anonymized too (worst case), and agreement at IoU 0.5 is stricter than AP.
+  Prior work (Yang et al., ICML 2022) found person AP on VOC unchanged under face blurring; the difference in protocol must be stated.
+- No API cost.
+
+## 2026-12-20-a — free: where the person-detection loss comes from (review M4 follow-up); S3 capped view
+Pre-registered before the run (analysis code `scripts/analyze_20a.py` committed with this entry). No LLM jobs.
+- **person_utility_bins** (`eval_person_utility.py --breakdown`): same images, settings and detectors as 19-b. In addition, every clear-image person box is binned by the widest
+  anonymized face whose centre lies inside it (none, < 16 px, 16-39 px, >= 40 px), and agreement is computed per bin and at IoU 0.3.
+  - **Primary** (YOLOX, tuned settings, mean over settings): agreement in "none" >= 0.95 and in ">= 40 px" < 0.80 -> the loss is local to people whose face is anonymized and grows with face size;
+    "none" < 0.90 -> the loss is not local; otherwise reported without a qualitative claim. Reported whatever they show: IoU 0.3, HOG, defaults.
+  - Sanity: overall agreement per setting equal to 19-b.
+  - 10 jobs, expected under 1 h each.
+- **S3 capped view** (block 2 of `analyze_20a.py`, existing files of 17-c and 18-b, descriptive, no test): per method, share of best-of-10 settings whose end-to-end ArcFace re-identification
+  (plain and trained) is at most 5 / 10 / 20 %, and their mean U. Note: the block was smoke-tested on the committed files (its first output line seen) a few minutes before this entry was committed;
+  it carries no decision rule, so nothing depends on that.

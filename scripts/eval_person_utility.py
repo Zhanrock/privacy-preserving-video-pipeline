@@ -66,6 +66,32 @@ def agreement(ref, test, thr=0.5) -> int:
     return n
 
 
+def matched(ref, test, thr=0.5) -> set:
+    """Indices of reference boxes matched one-to-one (greedy by IoU) by a test box with IoU >= thr."""
+    pairs = sorted(((iou_xyxy(r, t), i, j) for i, r in enumerate(ref) for j, t in enumerate(test)), reverse=True)
+    used_r, used_t = set(), set()
+    for v, i, j in pairs:
+        if v < thr:
+            break
+        if i in used_r or j in used_t:
+            continue
+        used_r.add(i)
+        used_t.add(j)
+    return used_r
+
+
+BINS = ("none", "small", "mid", "large")   # largest anonymized face (width) whose centre is inside the person box
+
+
+def face_bin(person, faces) -> str:
+    """Bin of a person box by the widest anonymized face whose centre lies inside it: none, <16, 16-39, >=40 px."""
+    w = [fw for fx, fy, fw, fh in faces if person[0] <= fx + fw / 2 <= person[2] and person[1] <= fy + fh / 2 <= person[3]]
+    if not w:
+        return "none"
+    m = max(w)
+    return "small" if m < 16 else "mid" if m < 40 else "large"
+
+
 def yolox_grids(size=SIZE, strides=(8, 16, 32)):
     g, s = [], []
     for st in strides:
@@ -163,6 +189,8 @@ def main() -> None:
     ap.add_argument("--max-images", type=int, default=400)
     ap.add_argument("--max-minutes", type=float, default=160)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--breakdown", action="store_true",
+                    help="2026-12-20-a: also agreement by face-size bin of the person box and at IoU 0.3")
     args = ap.parse_args()
     t0 = time.time()
 
@@ -188,7 +216,12 @@ def main() -> None:
           ", ".join(f"{k} {sum(map(len, v))}" for k, v in ref.items()) + f"; check {check}; {time.time() - t0:.0f}s", flush=True)
 
     todo = settings_all(args.runs)
-    res = {"method": "person_utility", "part": args.part, "parts": args.parts, "n_settings_total": len(todo),
+    bins_ref = None
+    if args.breakdown:
+        bins_ref = {k: {b: sum(face_bin(p, fb) == b for r, (_, fb) in zip(v, imgs) for p in r) for b in BINS}
+                    for k, v in ref.items()}
+        print(f"reference boxes by face bin: {bins_ref}", flush=True)
+    res = {"method": "person_utility_bins" if args.breakdown else "person_utility", "bins_ref": bins_ref, "part": args.part, "parts": args.parts, "n_settings_total": len(todo),
            "n_images": len(imgs), "n_faces": sum(len(b) for _, b in imgs), "detectors": list(dets),
            "n_ref": {k: sum(map(len, v)) for k, v in ref.items()}, "yolox_check": check,
            "complete": False, "results": []}
@@ -199,6 +232,7 @@ def main() -> None:
             print("time limit, stopping", flush=True)
             break
         row = {}
+        tests = {k: [] for k in dets}
         for k, d in dets.items():
             kept = cnt = 0
             for (im, boxes), r in zip(imgs, ref[k]):
@@ -206,10 +240,22 @@ def main() -> None:
                 for b in boxes:
                     a = T.anonymize(a, b, spec)
                 t = d(a) if spec.method != "clear" else r
+                tests[k].append(t)
                 kept += agreement(r, t)
                 cnt += len(t)
             n = max(sum(map(len, ref[k])), 1)
             row[k] = {"agreement": kept / n, "count_ratio": cnt / n}
+            if args.breakdown:
+                kb = dict.fromkeys(BINS, 0)
+                k03 = 0
+                for (im, boxes), r in zip(imgs, ref[k]):
+                    t = tests[k].pop(0)
+                    hit = matched(r, t)
+                    k03 += len(matched(r, t, 0.3))
+                    for i, p in enumerate(r):
+                        kb[face_bin(p, boxes)] += i in hit
+                row[k]["agreement_iou03"] = k03 / n
+                row[k]["agreement_bins"] = {b: (kb[b] / bins_ref[k][b] if bins_ref[k][b] else None) for b in BINS}
         res["results"].append({"spec": asdict(spec), "key": spec.key, "searches": searches, "person": row})
         res["complete"] = len(res["results"]) == len(mine)
         args.out.write_text(json.dumps(res, default=str))
