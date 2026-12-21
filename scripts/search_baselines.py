@@ -37,6 +37,12 @@ Called by experiments/run_one.sh (methods "random_matched" and "tpe").
               TPE for the rest, all shown the start. Added 2026-12-18 (M3: "the
               baselines lack the prior the model has").
 
+  --objective capped --cap C (2026-12-21, mock review S3): instead of privacy x utility the
+              search maximizes utility among settings whose end-to-end re-ID (with the
+              trained attacker: the better of plain and trained) is at most C; a setting
+              above the cap scores -(re-ID - C), below every feasible one. Used by tpe,
+              tpe_seeded and bisect; random and sweep do not use the objective.
+
 Same budget convention as textgrad_compact: the initial config is measured
 once and stored under "initial"; "iterations" holds the --evals new configs.
 Scoring is the identical textgrad_pipeline_v2.measure_real_performance path.
@@ -63,6 +69,19 @@ for _p in (str(REPO_ROOT / "src"), str(Path(__file__).resolve().parent)):
 import search_space as sp  # noqa: E402
 import textgrad_pipeline_v2 as tgp  # noqa: E402
 import trained_objective  # noqa: E402
+
+
+OBJECTIVE = {"name": "pxu", "cap": None}
+
+
+def objective(m, kind=None, cap=None):
+    """Value a search maximizes for one measurement m (see --objective)."""
+    kind = kind or OBJECTIVE["name"]
+    cap = OBJECTIVE["cap"] if cap is None else cap
+    if kind == "pxu":
+        return m["privacy_score"] * m["utility_score"]
+    e2e = m["reid"]["end_to_end_reid"]
+    return m["utility_score"] if e2e <= cap else -(e2e - cap)
 
 
 def record(results, i, p, m, t0):
@@ -138,8 +157,7 @@ def run_tpe(args, score, results, initial_m, prior=None, detectors=None):
 
     detectors = list(detectors or sp.DETECTORS)
     if prior is None:
-        prior = [(sp.start_point(getattr(args, "start_seed", None)),
-                  initial_m["privacy_score"] * initial_m["utility_score"])]
+        prior = [(sp.start_point(getattr(args, "start_seed", None)), objective(initial_m))]
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     sampler = optuna.samplers.TPESampler(seed=args.seed, n_startup_trials=4, multivariate=True, group=True)
     study = optuna.create_study(direction="maximize", sampler=sampler)
@@ -183,7 +201,7 @@ def run_tpe(args, score, results, initial_m, prior=None, detectors=None):
         trial = study.ask()
         p = point_from(trial)
         m = score(p)
-        study.tell(trial, m["privacy_score"] * m["utility_score"])
+        study.tell(trial, objective(m))
         record(results, done + i + 1, p, m, t0)
 
 
@@ -248,19 +266,19 @@ def run_bisect(args, score, results):
         t0 = time.time()
         m = score(p)
         record(results, len(results["iterations"]) + 1, p, m, t0)
-        return m["privacy_score"] * m["utility_score"]
+        return objective(m)
 
     for form in SWEEP_FAMILIES:
         bisect_family(form, n[form], evaluate)
 
 
 def run_tpe_seeded(args, score, results, initial_m):
-    prior = [(sp.start_point(args.start_seed), initial_m["privacy_score"] * initial_m["utility_score"])]
+    prior = [(sp.start_point(args.start_seed), objective(initial_m))]
     for p in DEFAULTS[:args.evals]:
         t0 = time.time()
         m = score(p)
         record(results, len(results["iterations"]) + 1, p, m, t0)
-        prior.append((p, m["privacy_score"] * m["utility_score"]))
+        prior.append((p, objective(m)))
     rest = args.evals - len(results["iterations"])
     if rest > 0:
         run_tpe(argparse.Namespace(**{**vars(args), "evals": rest}), score, results, initial_m, prior=prior)
@@ -277,8 +295,11 @@ def main() -> None:
                     help="start from search_space.start_point(seed) instead of the shared INITIAL")
     ap.add_argument("--sample-size", type=int, default=40)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--objective", choices=["pxu", "capped"], default="pxu")
+    ap.add_argument("--cap", type=float, default=0.10, help="re-ID cap for --objective capped")
     trained_objective.add_args(ap)
     args = ap.parse_args()
+    OBJECTIVE.update(name=args.objective, cap=args.cap if args.objective == "capped" else None)
 
     reid = trained_objective.make_reid(args, REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx")
     sample = tgp._load_grounding_sample(args.sample_size, 42)  # same sample as every method
@@ -287,7 +308,8 @@ def main() -> None:
         return tgp.measure_real_performance(sp.text(p), sample, reid=reid)
 
     initial_m = score(sp.start_point(args.start_seed))
-    results = {"method": args.method + ("_trained" if args.attacker == "trained" else ""), "attacker": args.attacker, "seed": args.seed, "start_seed": args.start_seed,
+    results = {"method": args.method + ("_capped" if args.objective == "capped" else "") + ("_trained" if args.attacker == "trained" else ""),
+               "objective": args.objective, "cap": OBJECTIVE["cap"], "attacker": args.attacker, "seed": args.seed, "start_seed": args.start_seed,
                "reid_scale": args.reid_scale,
                "sample_size": args.sample_size,
                "initial": {k: v for k, v in initial_m.items() if k not in ("spec", "reid")},

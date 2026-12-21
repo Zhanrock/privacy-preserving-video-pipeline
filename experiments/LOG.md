@@ -489,3 +489,27 @@ Pre-registered before the run (analysis code `scripts/analyze_20b.py` committed 
   optimism (half A minus half B); how often each candidate is chosen. Sanity: clear re-detection 1.0; shared settings equal 17-c's trained re-ID within 0.005.
 - Expected beforehand (written now so it cannot be fitted later): the LFW-tuned settings re-detect almost nothing on ChokePoint (17-c), so the primary will likely pass; the informative numbers
   are the gap to the default and the re-ID the camera-tuned choice leaves.
+
+## 2026-12-21 — results of 2026-12-20-b (`scripts/analyze_20b.py`, run on results of 17-c and 20-b)
+- All 40 jobs complete, no errors. Sanity holds: clear re-detection 1.000, clear trained re-ID 0.999; trained re-ID of the settings shared with 17-c identical (max difference 0.0000; 66 settings at native size, 58 at 29 px).
+- Native size (66 px median; 129 candidates, 25 people, 872 probes) and 29 px (121 candidates, 757 probes), chance 0.0012.
+- **Registered outcome at both sizes: tuning on the camera's own footage transfers to unseen people on that camera and beats tuning on LFW.**
+  Half-B P x U of the setting chosen on half A: native 0.185 (half A 0.202, optimism 0.016), 29 px 0.214 (0.239, 0.025); LFW-tuned settings 0.019 and 0.022;
+  CP-tuned above in 100 % of 200 splits, mean gap +0.167 and +0.191 (rule: >= 95 % and >= 0.10).
+- Reported whatever it shows: against the default gaussian_r70_p15 (half B 0.041 and 0.035) CP-tuned is above in 100 % of splits, gap +0.144 and +0.179.
+- **Residual risk of the camera-tuned choice on half B: trained re-ID 48.5 % of frames (59.1 % of tracks), re-detection 39.1 % at native size; 57.4 % (70.2 %) and 50.8 % at 29 px.**
+  The best ChokePoint score is reached by keeping faces detectable, and that keeps about half of them identifiable. Chosen most often: gaussian_a31_p15 (144/200) native; pixelate_r12_p15 (68), gaussian_r35_p14 (60), gaussian_r33_p29 (53) at 29 px.
+- No API cost.
+
+## 2026-12-21-a — free: re-ID cap inside the objective (mock review 1, S3)
+Pre-registered before the run (code: `--objective capped` in `scripts/search_baselines.py`, unit tests `tests/unit/test_capped_objective.py`; analysis `scripts/analyze_21a.py`,
+smoke-tested only on copies of 17-a files under the new method names, output not read). No LLM jobs.
+- Why: S3 (20 Dec) and 20-b show that P x U rewards keeping faces detectable and leaves 15-60 % identifiable; an operator would rather fix a re-ID ceiling and keep as much utility as possible.
+- **tpe_seeded_capped_trained** and **bisect_capped_trained**: the 18-a searches (seeded TPE with the three practitioner defaults; bisection with RetinaFace 0.5 / 15 px), but each evaluation
+  scores utility if its search-time end-to-end re-ID (trained attacker as in 17-a: the better of plain and trained, 100-person tuning gallery) is at most **0.10**, else -(re-ID - 0.10).
+  20 evaluations, 10 repeats, both sizes, start seeds 2600 + r and TPE seeds 600 + r (the same as 17-a's tpe_trained and random_matched_trained, which serve as the P x U comparison). 40 jobs, about 50 min each.
+- **Capped utility** of a search = highest utility among its 20 evaluations with search-time re-ID <= 0.10; 0 if none (infeasible).
+- **Primary** (per size): capped tpe_seeded against 17-a tpe_trained (P x U objective, cap applied afterwards), 10 pairs by repeat, one-sided Wilcoxon signed-rank;
+  p < 0.05 -> "putting the cap in the objective finds more utility under the cap than selecting afterwards from a P x U search" at that size; otherwise no such claim.
+- Reported whatever they show: feasible searches per method, mean capped utility of all four methods (incl. bisect and 17-a random_matched_trained), the same at cap 0.20, P x U of the capped winners.
+- Follow-up (not part of this rule): re-score the capped winners on all 1,680 LFW people in a later free run, since the cap is checked on the 100-person tuning gallery here.

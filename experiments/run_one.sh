@@ -103,6 +103,10 @@ case $M in
   random_matched_trained|tpe_trained|tpe_nohaar_trained|lhs_trained)  # free: the same searches scored by the trained attacker
                     bash scripts/fetch_heldout.sh
                     python scripts/search_baselines.py --method ${M%_trained} --attacker trained --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
+  tpe_seeded_capped_trained|bisect_capped_trained)  # free (2026-12-21-a, review S3): maximize utility under a re-ID cap (plan key "cap", default 0.10), trained attacker
+                    bash scripts/fetch_heldout.sh
+                    CAP=$(python -c "import json;print(json.load(open('experiments/plan.json')).get('cap',0.10))")
+                    python scripts/search_baselines.py --method ${M%_capped_trained} --objective capped --cap $CAP --attacker trained --evals $EVALS --seed $SEED $G $START --out $O/$TAG.json ;;
   opro_explore_trained)  # LLM; queued until the budget allows
                     bash scripts/fetch_heldout.sh
                     PRIVGRAD_MAX_USD=${PRIVGRAD_MAX_USD_OPRO:-0.065} python scripts/opro_search.py --attacker trained --iterations $EVALS $G --temperature $TEMP --dedup 2 --explore 3 --name opro_explore_trained $START --out $O/$TAG.json ;;
