@@ -104,11 +104,24 @@ def settings_at(runs, scale: float, budgets, methods) -> list:
     return list(out.values())
 
 
+def strength_grid() -> list:
+    """Clear faces, a solid mask and a regular grid of face-relative blur and pixelation strengths at three paddings
+    (run 2026-12-21-b): the settings do not come from any search, so nothing here was selected on earlier scores."""
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+
+    out = [AnonSpec("clear"), AnonSpec("solid")]
+    for pad in (0, 8, 15):
+        out += [AnonSpec("gaussian", k, "relative", pad) for k in range(50, 125, 5)]
+        out += [AnonSpec("pixelate", n, "relative", pad) for n in range(4, 13)]
+    return [(s, []) for s in out]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--lfw", type=Path, required=True)
     ap.add_argument("--reid-scale", type=float, default=1.0)
-    ap.add_argument("--runs", type=Path, nargs="+", required=True)
+    ap.add_argument("--runs", type=Path, nargs="+", default=[])
+    ap.add_argument("--grid", action="store_true", help="score strength_grid() instead of the settings of --runs")
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
@@ -118,6 +131,8 @@ def main() -> None:
     ap.add_argument("--max-minutes", type=float, default=150)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
+    if bool(args.runs) == args.grid:
+        ap.error("give either --runs or --grid")
     t0 = time.time()
 
     from eval_attackers import settings
@@ -151,7 +166,7 @@ def main() -> None:
             print("MISSING", r, missing[r], flush=True)
     assert emb and ("arcface" in emb or "arcface" not in args.recognizers), "the searches' own recognizer is required"
     clear = {r: e(faces.clear_crops)[order] for r, e in emb.items()}
-    todo = settings_at(args.runs, args.reid_scale, args.budgets, args.methods) if args.budgets else settings(args.runs, args.reid_scale)
+    todo = strength_grid() if args.grid else (settings_at(args.runs, args.reid_scale, args.budgets, args.methods) if args.budgets else settings(args.runs, args.reid_scale))
     res = {"method": "scaled", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_people_found": n, "chance": 1 / len(people),
            "median_face_px": faces.face_px, "head": HEAD, "missing_recognizers": missing, "folds": folds.tolist(),

@@ -49,6 +49,10 @@ case $M in
   scaled_base10)    # free (2026-12-18-b): best of 10 of the no-search and seeded baselines of 2026-12-18-a on all LFW people, three recognizers
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --budgets 10 --methods sweep bisect tpe_seeded --recognizers arcface facenet sface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts 10 --runs results/2026-12-18-a --out $O/$TAG.json ;;
+  scaled_grid)      # free (2026-12-21-b, review S3): regular strength grid on all LFW people, ArcFace; which utility is left under a re-ID cap
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    P=$(python -c "import json;print(json.load(open('experiments/plan.json'))['repeats'])")
+                    python scripts/eval_scaled.py --grid --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts $P --out $O/$TAG.json ;;
   chokepoint_check) # free (2026-12-18-b): detection on ChokePoint crops vs LFW faces cut to ChokePoint's crop format (review M1)
                     bash scripts/fetch_heldout.sh
                     mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files

@@ -513,3 +513,28 @@ smoke-tested only on copies of 17-a files under the new method names, output not
   p < 0.05 -> "putting the cap in the objective finds more utility under the cap than selecting afterwards from a P x U search" at that size; otherwise no such claim.
 - Reported whatever they show: feasible searches per method, mean capped utility of all four methods (incl. bisect and 17-a random_matched_trained), the same at cap 0.20, P x U of the capped winners.
 - Follow-up (not part of this rule): re-score the capped winners on all 1,680 LFW people in a later free run, since the cap is checked on the 100-person tuning gallery here.
+
+## 2026-12-21 — results of 2026-12-21-a (`scripts/analyze_21a.py`, run on results of 17-a and 21-a)
+- All 40 jobs complete, no errors.
+- **Registered outcome at both sizes: no claim.** Utility under a search-time end-to-end re-ID cap of 0.10: capped seeded TPE 0.002 against 0.000 for the P x U search
+  with the cap applied afterwards (96 px, one-sided Wilcoxon p 0.078), and 0.001 against 0.000 (29 px, p 0.125).
+- Reported whatever it shows: feasible searches at cap 0.10, 96 px / 29 px: capped seeded TPE 9 / 7 of 10, capped bisection 0 / 10, P x U TPE 6 / 7, random 8 / 8. At cap 0.20 (not what the capped searches optimized)
+  all searches are feasible; mean utility 96 px 0.073 / 0.054 / 0.120 / 0.082 and 29 px 0.073 / 0.734 / 0.043 / 0.280 in the same order.
+- **Why nothing wins: almost nothing useful is feasible.** Over the 1,000 evaluations per size of all five trained-attacker searches (21-a and 17-a, including tpe_nohaar_trained; descriptive, in-sample),
+  92 and 91 are at or below 0.10 and the most useful of them has utility 0.006 (96 px) and 0.004 (29 px). At 0.20 the best is 0.466 and 0.768, at 0.30 0.790 and 0.888. No evaluation is at or below 0.05.
+- Part of the cap is used up before any blur: end-to-end re-ID charges faces the detector misses at the clear rate, and with recall 0.931 (RetinaFace at 0.5, 30-image sample) that alone is about 0.07.
+  With a 100-person gallery chance is another 0.01. So this result is about the whole pipeline and must not be read as "no blur holds the attacker below 10 %".
+- Consequence: re-scoring the capped winners on 1,680 people (planned) would only re-score near-masks. Replaced by a regular strength grid, 21-b.
+- No API cost.
+
+## 2026-12-21-b — free: utility left under a re-ID cap, regular grid on all LFW people (mock review 1, S3)
+Pre-registered before the run (analysis code `scripts/analyze_21b.py`, unit tests `tests/unit/test_scaled_grid.py`; dry run on made-up hits only). No LLM jobs.
+- **scaled_grid** (`eval_scaled.py --grid`): face-relative gaussian 50 to 120 % in steps of 5 and pixelation with 4 to 12 blocks across the face, each at padding 0, 8 and 15 px (72 settings), plus clear and solid mask,
+  on all 1,680 LFW people, ArcFace, both sizes. The settings come from no search. 10 parts per size, 20 jobs, expected 30-50 min each.
+- a = trained-attacker accuracy on anonymized faces (gallery of about 840, detector misses not included), U = re-detection rate. 200 random halves of the people (seed 0): on half A take the most useful setting with a <= cap,
+  report U and a on half B; no feasible setting counts as U = 0.
+- **Primary** (per size, cap 0.10, means over splits on half B): U >= 0.50 and a <= 0.12 -> "a useful blur or pixelation setting under the cap exists at this size"; U < 0.20 -> "no blur or pixelation setting under the cap
+  keeps faces detectable at this size"; otherwise no qualitative claim.
+- Reported whatever they show: caps 0.05 and 0.20, each family alone, and the same caps on the end-to-end rate with RetinaFace's recall (0.9605 at 96 px, 0.9093 for 20-39 px faces at 29 px).
+- Expected beforehand (written now so it cannot be fitted later): 29 px likely passes with pixelation, since tuned pixelation left 9.0 % among 840 people (17-b); 96 px is open. The end-to-end lines are nearly
+  fixed by recall: at 29 px the misses alone are about 9 %, so a 10 % end-to-end cap cannot leave a useful setting.
