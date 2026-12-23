@@ -538,3 +538,30 @@ Pre-registered before the run (analysis code `scripts/analyze_21b.py`, unit test
 - Reported whatever they show: caps 0.05 and 0.20, each family alone, and the same caps on the end-to-end rate with RetinaFace's recall (0.9605 at 96 px, 0.9093 for 20-39 px faces at 29 px).
 - Expected beforehand (written now so it cannot be fitted later): 29 px likely passes with pixelation, since tuned pixelation left 9.0 % among 840 people (17-b); 96 px is open. The end-to-end lines are nearly
   fixed by recall: at 29 px the misses alone are about 9 %, so a 10 % end-to-end cap cannot leave a useful setting.
+
+## 2026-12-23 — results of 2026-12-21-b (`scripts/analyze_21b.py`, run on results of 21-b)
+- All 20 jobs complete, no errors. Sanity: clear trained-attacker accuracy 0.987 (96 px) and 0.985 (29 px); solid mask 0.011 / 0.001 with re-detection 0.
+- 1,680 people, 72 grid settings, 200 random halves; setting chosen on half A, numbers are half-B means.
+- **Registered outcome, 29 px: a useful blur or pixelation setting under the cap exists.** Cap 0.10 on the trained attacker (anonymized faces, misses not included):
+  pixelate_r7_p8 chosen in 200/200 splits, half-B re-detection U 0.802, trained re-ID 0.072 (rule: U >= 0.50 and a <= 0.12).
+- **Registered outcome, 96 px: no qualitative claim.** Cap 0.10: U 0.438, re-ID 0.099 (chosen gaussian_r85_p0 82, gaussian_r90_p0 57, gaussian_r90_p8 32). Pixelation alone: U 0.274, re-ID 0.056.
+- Reported whatever it shows, anonymized faces: cap 0.05: 96 px U 0.117 (pixelate_r7_p0), 29 px U 0.635 (pixelate_r6_p8, re-ID 0.023). Cap 0.20: 96 px U 0.807 (gaussian_r75_p8, re-ID 0.195), 29 px U 0.885 (pixelate_r6_p0).
+  Gaussian blur alone never gets below about 0.057 re-ID at 96 px even at 120 % of the face width, where U is 0.15; pixelation gets lower at the same U.
+- End to end (detector misses at the clear rate; RetinaFace recall 0.9605 / 0.9093): cap 0.10: 96 px U 0.256 (pixelate_r8_p0, risk 0.093); 29 px feasible in 9/200 splits only, U 0.005, as expected beforehand
+  (misses alone are about 0.09). Cap 0.20: 96 px U 0.727, 29 px U 0.841. Cap 0.05: nothing useful at either size.
+- Reading: on small faces a face-relative pixelation of about 7 blocks keeps 80 % of faces detectable at about 7 % trained re-ID for people it was not chosen on; on 96 px faces the same cap costs more than half the detections.
+  Detector misses dominate an end-to-end cap at 29 px. This is one attacker (ArcFace); 23-a checks two others.
+- No API cost.
+
+## 2026-12-23-a — free: the 21-b grid against two other attackers (FaceNet, SFace)
+Pre-registered before the run (analysis code `scripts/analyze_23a.py`, unit tests `tests/unit/test_cross_attacker.py`; dry run only on copies of 21-b files relabelled as FaceNet, output not read for any claim). No LLM jobs.
+- Why: 21-b's only positive claim (29 px, cap 0.10) rests on one attacker (ArcFace), and the setting was chosen against that attacker. A security reader will ask whether it holds against a recognizer the defender did not tune against.
+- **scaled_grid_xattk** (`eval_scaled.py --grid --recognizers facenet sface`): the same 72 face-relative settings plus clear and solid mask on all 1,680 LFW people, both sizes, trained LDA head on FaceNet and on SFace embeddings.
+  20 parts per size, 40 jobs (21-b took about 40 min per part with 10 parts and one recognizer).
+- **Primary** (29 px, cap 0.10, FaceNet; 200 halves, seed 0; choose on half A by FaceNet's trained accuracy, score half B): U >= 0.50 and a <= 0.12 -> "the 29 px result holds against a second attacker (FaceNet)";
+  U < 0.20 -> "against FaceNet no setting under the cap keeps faces detectable at 29 px"; otherwise no claim.
+- **Registered secondary** (29 px, cap 0.10): setting chosen on half A against ArcFace (21-b hits), its FaceNet accuracy on half B: <= 0.12 -> "a setting tuned against ArcFace stays under the cap against FaceNet";
+  > 0.20 -> "the ArcFace-tuned setting does not hold against FaceNet"; otherwise no claim.
+- Reported whatever they show: 96 px, SFace in place of FaceNet, the union of the three attackers (identified if any succeeds), caps 0.05 and 0.20, clear accuracy per attacker. If SFace fails to load the job still records FaceNet.
+- Sanity: re-detection equal to 21-b within 0.002 for every setting (asserted).
+- Expected beforehand (written now so it cannot be fitted later): FaceNet was the weaker attacker on clear and anonymized faces in 17-c, so the primary will likely pass; the union attacker is the informative number.

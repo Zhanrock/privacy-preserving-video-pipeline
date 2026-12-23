@@ -53,6 +53,10 @@ case $M in
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     P=$(python -c "import json;print(json.load(open('experiments/plan.json'))['repeats'])")
                     python scripts/eval_scaled.py --grid --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts $P --out $O/$TAG.json ;;
+  scaled_grid_xattk) # free (2026-12-23-a): the 21-b strength grid scored by two other attackers (FaceNet, SFace); does the 29 px result of 21-b hold beyond ArcFace?
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    P=$(python -c "import json;print(json.load(open('experiments/plan.json'))['repeats'])")
+                    python scripts/eval_scaled.py --grid --recognizers facenet sface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts $P --out $O/$TAG.json ;;
   chokepoint_check) # free (2026-12-18-b): detection on ChokePoint crops vs LFW faces cut to ChokePoint's crop format (review M1)
                     bash scripts/fetch_heldout.sh
                     mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
