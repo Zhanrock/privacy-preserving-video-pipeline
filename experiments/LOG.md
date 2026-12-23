@@ -565,3 +565,13 @@ Pre-registered before the run (analysis code `scripts/analyze_23a.py`, unit test
 - Reported whatever they show: 96 px, SFace in place of FaceNet, the union of the three attackers (identified if any succeeds), caps 0.05 and 0.20, clear accuracy per attacker. If SFace fails to load the job still records FaceNet.
 - Sanity: re-detection equal to 21-b within 0.002 for every setting (asserted).
 - Expected beforehand (written now so it cannot be fitted later): FaceNet was the weaker attacker on clear and anonymized faces in 17-c, so the primary will likely pass; the union attacker is the informative number.
+
+## 2026-12-23 — results of 2026-12-23-a (`scripts/analyze_23a.py`, run on results of 21-b and 23-a)
+- All 40 jobs complete, no errors, no missing recognizer (about 7 min per job). Sanity holds: re-detection equal to 21-b within 0.002 for every setting (asserted). Clear trained accuracy: ArcFace 0.987 / 0.985, FaceNet 0.948 / 0.893, SFace 0.980 / 0.955 (96 / 29 px).
+- **Registered primary (29 px, cap 0.10, FaceNet): the 29 px result holds against a second attacker (FaceNet).** Half-B U 0.979, FaceNet re-ID 0.040 (chosen gaussian_r50_p8 172/200).
+- **Registered secondary (29 px, cap 0.10): a setting tuned against ArcFace stays under the cap against FaceNet.** pixelate_r7_p8 (200/200), half-B FaceNet re-ID 0.013 (U 0.802).
+- Reported whatever it shows, 29 px cap 0.10: the same ArcFace-chosen setting leaves 0.010 to SFace and **0.088 to the union of the three attackers**; chosen against the union itself: U 0.801, 0.088 (pixelate_r7_p8). Cap 0.05 union: U 0.632.
+- 96 px cap 0.10: chosen against the union U 0.307 (0.093); the ArcFace-chosen settings (U 0.438) leave 0.121 to the union, above the cap. Cap 0.20 union: U 0.740.
+- **Descriptive, not registered: choosing against a weak attacker is unsafe.** Chosen against FaceNet alone, the grid picks gaussian at 50 % of the face width (U 0.98), which ArcFace's trained attacker defeats on 0.50 (29 px) and 0.59-0.61 (96 px) of faces (per-setting means, all people).
+  Against SFace alone at 96 px it picks gaussian_r70_p15 (U 0.89, SFace 0.097), which ArcFace defeats on 0.27.
+- No API cost.
