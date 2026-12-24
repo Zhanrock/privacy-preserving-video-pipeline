@@ -75,6 +75,13 @@ case $M in
                     P=$(python -c "import json;print(json.load(open('experiments/plan.json'))['repeats'])")
                     python scripts/eval_chokepoint.py --faces /tmp/cp/P1E.tar.xz --stills /tmp/cp/Still.tar.xz --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S \
                       --part $R --parts $P --recognizers arcface --extra 60 --extra-seed 2020 --runs results/2026-12-16-a results/2026-12-18-a --out $O/$TAG.json ;;
+  chokepoint_grid)  # free (2026-12-24-a): the 21-b strength grid on ChokePoint, three attackers; does the 29 px cap result carry over to video?
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                    for f in P1E Still; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 5 --retry-delay 20 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                    P=$(python -c "import json;print(json.load(open('experiments/plan.json'))['repeats'])")
+                    python scripts/eval_chokepoint.py --faces /tmp/cp/P1E.tar.xz --stills /tmp/cp/Still.tar.xz --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S \
+                      --part $R --parts $P --recognizers arcface facenet sface --grid --out $O/$TAG.json ;;
   recall_full)      # free: detector recall on all of WIDER FACE val; one detector per repeat, face scale does not matter
                     if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R < 3 )); then python scripts/eval_recall_full.py --part $R --out $O/$TAG.json
                     else echo '{"method": "recall_full", "skipped": true}' > $O/$TAG.json; fi ;;

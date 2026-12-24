@@ -150,7 +150,9 @@ def main() -> None:
     ap.add_argument("--stills", type=Path, required=True)
     ap.add_argument("--lfw", type=Path, required=True)
     ap.add_argument("--reid-scale", type=float, default=1.0)
-    ap.add_argument("--runs", type=Path, nargs="+", required=True)
+    ap.add_argument("--runs", type=Path, nargs="+", default=[])
+    ap.add_argument("--grid", action="store_true",
+                    help="score eval_scaled.strength_grid() instead of the settings of --runs (2026-12-24-a)")
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
@@ -160,6 +162,8 @@ def main() -> None:
     ap.add_argument("--extra-seed", type=int, default=2020)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
+    if bool(args.runs) == args.grid:
+        ap.error("give either --runs or --grid")
     t0 = time.time()
 
     from eval_attackers import settings
@@ -246,13 +250,17 @@ def main() -> None:
         d = T._detect(a)
         return (T._align(a, d[1]) if d is not None else T._crop(a, box)), d is not None and _iou(d[0], box) >= 0.5
 
-    todo = settings(args.runs, args.reid_scale) + extra_settings(args.extra, args.extra_seed,
-                                                                 {s.key for s, _ in settings(args.runs, args.reid_scale)})
+    if args.grid:
+        from eval_scaled import strength_grid
+        todo = strength_grid()
+    else:
+        todo = settings(args.runs, args.reid_scale) + extra_settings(args.extra, args.extra_seed,
+                                                                     {s.key for s, _ in settings(args.runs, args.reid_scale)})
     res = {"method": "chokepoint", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_without_still": len(no_still), "n_probes": len(items),
            "n_tracks": int(track.max() + 1), "n_lost": lost, "n_distractors": n, "native_face_px": native_px,
            "median_face_px": px, "head": HEAD, "missing_recognizers": missing, "probe_person": who.tolist(),
-           "probe_track": track.tolist(), "extra": args.extra, "extra_seed": args.extra_seed, "complete": False, "results": []}
+           "probe_track": track.tolist(), "extra": args.extra, "extra_seed": args.extra_seed, "grid": args.grid, "complete": False, "results": []}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     mine = todo[args.part::args.parts]
     if mine and mine[0][0].method != "clear":
