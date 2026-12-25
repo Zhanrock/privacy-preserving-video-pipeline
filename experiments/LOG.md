@@ -595,3 +595,16 @@ Pre-registered before the run (analysis code `scripts/analyze_24a.py`, unit test
 - Descriptive: the highest re-detection of any grid setting is 0.328 at native (pixelate_r12_p0) and 0.547 at 29 px (pixelate_r12_p0); gaussian 50 % of face width keeps 0.05-0.27 (native) depending on padding.
 - Reading: the 21-b / 23-a cap result on LFW stills does not carry over to ChokePoint; it fails on detectability, not on privacy. As in 18-b, the data cannot separate the camera from ChokePoint's tight grey 96x96 crops (size, crop and sharpness all contribute). A test on full ChokePoint frames would need the full-frame release, which this fetch does not use.
 - No API cost.
+
+## 2026-12-25-a — free: is the person-detection cost an artefact of the padding? (mock review 2, S1)
+Pre-registered before the run (analysis code `scripts/analyze_25a.py`, unit tests in `tests/unit/test_person_utility.py`, 11 pass; analysis dry-run only on copies of 20-a files relabelled as the new variants, output not read for any claim). No LLM jobs.
+- Why: 19-b / 20-a found that YOLOX keeps 0.663 of person boxes under the 83 tuned settings (solid mask 0.591) and 0.885 for people with no anonymized face in their box. Mock review 2 asks whether this comes from the padding
+  (each setting's own, up to about 15-25 px for the defaults) applied to every annotated WIDER face down to 8 px, which in crowds blanks bodies and neighbours.
+- **person_pad0 / person_padrel / person_pad0_min20** (`eval_person_utility.py --breakdown` with `--pad 0`, `--pad rel0.15`, `--pad 0 --min-anon-face 20`): the same 366 WIDER val images, the same 103 settings
+  (audit grid, best of every search in 16-a and 18-a, three defaults), YOLOX-S and HOG, agreement at IoU 0.5 and by face bin, as 20-a. Padding 0; padding 15 % of the face width; padding 0 with only faces of at least 20 px anonymized.
+  10 parts each, 30 jobs, expected about 10 min each.
+- **Primary** (YOLOX, tuned settings, mean overall agreement with padding 0): >= 0.85 -> "the person-detection cost is mostly the padding" (4.6 must change); <= 0.75 -> "the cost remains without padding"; otherwise no claim.
+- **Secondary** (YOLOX, tuned, padding 0, people with no anonymized face): >= 0.95 -> "the bystander loss comes from the padding"; < 0.90 -> "it remains without padding"; otherwise no claim.
+- Reported whatever they show: padrel and pad0_min20 overall and by bin, the defaults, the solid mask in each variant (blur-over-mask gap), HOG, count ratios. Sanity: same setting keys and reference boxes as 20-a; clear agreement 1.
+- Expected beforehand (written now so it cannot be fitted later): open. The 20-a bins show the loss is about the same for faces under 16 px and over 40 px, which argues against padding as the main cause, since padding
+  matters most relative to small faces; but the bystander loss (0.885) could well be padding spilling onto neighbours.

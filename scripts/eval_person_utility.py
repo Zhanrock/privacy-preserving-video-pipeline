@@ -17,6 +17,9 @@ see the whole body. This measures how far each anonymization setting changes per
     Also the ratio of person counts (anonymized / clear).
   * self-check of the YOLOX decoding: share of clear-image YOLOX person boxes that contain an annotated face
     centre (a broken decoder gives about zero).
+2026-12-25-a (mock review 2, S1): --pad overrides each setting's padding (0, or a fraction of the face width) and
+--min-anon-face anonymizes only annotated faces at least that wide, to test whether the person-detection cost comes from
+the padding blanking bodies and neighbours around small faces.
 Settings: the audit grid and the best configuration of every search in --runs, at both face scales
 (eval_attackers.settings), plus the three practitioner defaults of 2026-12-18-a. Only rates are stored.
 """
@@ -151,6 +154,26 @@ class Hog:
         return [[r[0], r[1], r[0] + r[2], r[1] + r[3]] for r in np.array(rects)[idx]]
 
 
+def face_spec(spec, box, pad_mode: str):
+    """The AnonSpec applied to one face: the setting's own padding ("own"), padding 0 ("0"), or padding equal to a
+    fraction of the face width ("rel0.15" -> round(0.15 * w))."""
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+    if pad_mode == "own":
+        return spec
+    if pad_mode == "0":
+        pad = 0
+    elif pad_mode.startswith("rel"):
+        pad = int(round(float(pad_mode[3:]) * box[2]))
+    else:
+        raise ValueError(pad_mode)
+    return AnonSpec(spec.method, spec.strength, spec.mode, pad)
+
+
+def anon_faces(boxes, min_face: int):
+    """Annotated faces that get anonymized: width and height at least min_face px."""
+    return [b for b in boxes if b[2] >= min_face and b[3] >= min_face]
+
+
 def settings_all(runs) -> list:
     from eval_attackers import settings
     from privacy_pipeline.attacks.reid_eval import AnonSpec
@@ -191,6 +214,8 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--breakdown", action="store_true",
                     help="2026-12-20-a: also agreement by face-size bin of the person box and at IoU 0.3")
+    ap.add_argument("--pad", default="own", help="2026-12-25-a: own | 0 | rel<fraction of face width>")
+    ap.add_argument("--min-anon-face", type=int, default=MIN_FACE, help="2026-12-25-a: anonymize only faces at least this wide and high")
     args = ap.parse_args()
     t0 = time.time()
 
@@ -205,6 +230,7 @@ def main() -> None:
     if YOLOX_PATH.exists():
         dets = {"yolox": Yolox(YOLOX_PATH), **dets}
     imgs = load_images(args.max_images)
+    imgs = [(im, anon_faces(b, args.min_anon_face)) for im, b in imgs]
     ref = {k: [d(im) for im, _ in imgs] for k, d in dets.items()}
     check = None
     if "yolox" in ref:
@@ -221,7 +247,8 @@ def main() -> None:
         bins_ref = {k: {b: sum(face_bin(p, fb) == b for r, (_, fb) in zip(v, imgs) for p in r) for b in BINS}
                     for k, v in ref.items()}
         print(f"reference boxes by face bin: {bins_ref}", flush=True)
-    res = {"method": "person_utility_bins" if args.breakdown else "person_utility", "bins_ref": bins_ref, "part": args.part, "parts": args.parts, "n_settings_total": len(todo),
+    res = {"method": "person_utility_bins" if args.breakdown else "person_utility", "bins_ref": bins_ref, "part": args.part, "parts": args.parts,
+           "pad_mode": args.pad, "min_anon_face": args.min_anon_face, "n_settings_total": len(todo),
            "n_images": len(imgs), "n_faces": sum(len(b) for _, b in imgs), "detectors": list(dets),
            "n_ref": {k: sum(map(len, v)) for k, v in ref.items()}, "yolox_check": check,
            "complete": False, "results": []}
@@ -238,7 +265,7 @@ def main() -> None:
             for (im, boxes), r in zip(imgs, ref[k]):
                 a = im
                 for b in boxes:
-                    a = T.anonymize(a, b, spec)
+                    a = T.anonymize(a, b, face_spec(spec, b, args.pad))
                 t = d(a) if spec.method != "clear" else r
                 tests[k].append(t)
                 kept += agreement(r, t)

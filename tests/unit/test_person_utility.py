@@ -72,3 +72,45 @@ def test_face_bin():
     assert pu.face_bin(person, [(40, 10, 10, 10)]) == "small"
     assert pu.face_bin(person, [(40, 10, 20, 20)]) == "mid"
     assert pu.face_bin(person, [(40, 10, 10, 10), (30, 5, 40, 40)]) == "large"   # widest face decides
+
+
+def test_face_spec_padding_override():
+    """2026-12-25-a: padding override per face."""
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+    s = AnonSpec("gaussian", 70, "relative", 15)
+    assert pu.face_spec(s, (0, 0, 40, 40), "own") is s
+    z = pu.face_spec(s, (0, 0, 40, 40), "0")
+    assert (z.method, z.strength, z.mode, z.padding) == ("gaussian", 70, "relative", 0)
+    assert pu.face_spec(s, (0, 0, 40, 40), "rel0.15").padding == 6
+    assert pu.face_spec(s, (0, 0, 10, 10), "rel0.15").padding == 2
+    try:
+        pu.face_spec(s, (0, 0, 10, 10), "bad")
+        assert False
+    except ValueError:
+        pass
+
+
+def test_anon_faces_min_size():
+    b = [(0, 0, 8, 8), (0, 0, 19, 30), (0, 0, 20, 20), (0, 0, 50, 60)]
+    assert pu.anon_faces(b, 8) == b
+    assert pu.anon_faces(b, 20) == [(0, 0, 20, 20), (0, 0, 50, 60)]
+
+
+def test_pad0_blurs_less_area():
+    """Padding 0 changes only the face box; the setting's own padding changes pixels outside it."""
+    from privacy_pipeline.attacks.reid_eval import AnonSpec, ReIDEvaluator
+
+    class T(ReIDEvaluator):
+        def __init__(self):
+            pass
+    rng = np.random.default_rng(0)
+    im = rng.integers(0, 255, (200, 200, 3), dtype=np.uint8)
+    box = (80, 80, 40, 40)
+    s = AnonSpec("solid", 0, "absolute", 15)
+    a0 = T().anonymize(im.copy(), box, pu.face_spec(s, box, "0"))
+    a15 = T().anonymize(im.copy(), box, s)
+    out0 = (a0 != im).any(2)
+    out0[80:120, 80:120] = False
+    out15 = (a15 != im).any(2)
+    out15[80:120, 80:120] = False
+    assert not out0.any() and out15.any()

@@ -109,6 +109,17 @@ case $M in
                     fi
                     ls -la models/ ; sha256sum $Y 2>/dev/null || echo "YOLOX model not available: HOG only"
                     python scripts/eval_person_utility.py --runs results/2026-12-16-a results/2026-12-18-a --part $R --parts 10 --breakdown --out $O/$TAG.json ;;
+  person_pad0|person_padrel|person_pad0_min20) # free (2026-12-25-a, mock review 2 S1): person_utility_bins with padding 0, padding 15 % of face width, or padding 0 and only faces >= 20 px anonymized
+                    Y=models/object_detection_yolox_2022nov.onnx; mkdir -p models
+                    if [ ! -s $Y ]; then
+                      for u in https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx \
+                               https://huggingface.co/opencv/object_detection_yolox/resolve/main/object_detection_yolox_2022nov.onnx; do
+                        curl -fL --retry 3 --retry-delay 10 -o $Y "$u" && [ $(stat -c %s $Y) -gt 1000000 ] && break; rm -f $Y
+                      done
+                    fi
+                    ls -la models/ ; sha256sum $Y 2>/dev/null || echo "YOLOX model not available: HOG only"
+                    case "$M" in person_pad0) PA="--pad 0";; person_padrel) PA="--pad rel0.15";; person_pad0_min20) PA="--pad 0 --min-anon-face 20";; esac
+                    python scripts/eval_person_utility.py --runs results/2026-12-16-a results/2026-12-18-a --part $R --parts 10 --breakdown $PA --out $O/$TAG.json ;;
   chokepoint_probe) # free: archive layout of the candidate second dataset (CC BY-NC 4.0); one job does the work
                     if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R == 0 )); then
                       mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
