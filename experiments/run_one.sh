@@ -57,6 +57,10 @@ case $M in
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     P=$(python -c "import json;print(json.load(open('experiments/plan.json'))['repeats'])")
                     python scripts/eval_scaled.py --grid --recognizers facenet sface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts $P --out $O/$TAG.json ;;
+  extra_grid)       # free (2026-12-26-a, mock review 2 S2/S4): DP-Pix (Fan 2018 defaults) and the deface tool's defaults on all LFW people, three attackers
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    P=$(python -c "import json;print(json.load(open('experiments/plan.json'))['repeats'])")
+                    python scripts/eval_scaled.py --extra --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --parts $P --out $O/$TAG.json ;;
   chokepoint_check) # free (2026-12-18-b): detection on ChokePoint crops vs LFW faces cut to ChokePoint's crop format (review M1)
                     bash scripts/fetch_heldout.sh
                     mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files

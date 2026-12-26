@@ -1,0 +1,141 @@
+"""
+extra_anonymizers.py -- two published anonymizers that do not come from our searches (run 2026-12-26-a)
+=====================================================================================================
+Imported by eval_scaled.py --extra. No LLM calls.
+
+Why: mock review 2 asks (S2) whether differentially private pixelization (DP-Pix; Fan, DBSec 2018) would change the
+re-identification picture, and (S4) whether our "no-search" default is free of hindsight. These settings are fixed by
+their published sources, not by anything we measured:
+
+* DP-Pix (Fan 2018, Section 4): the region is cut into b x b cells, each cell's mean is released with Laplace noise of
+  scale 255 m / (b^2 eps), and values are truncated to [0, 255]. m is the number of pixels in which neighbouring
+  images may differ. Fan's defaults (Table 1): b = 16, m = 16, eps = 0.5. Fan works on grey images and extends to RGB
+  "by considering each channel separately": one noise draw per cell and channel here. Applied to the padded face
+  region only (Fan pixelizes whole images); the noise is seeded from the region's pixels and the setting key, so a run
+  is repeatable.
+* deface 1.5.0 (ORB-HD, the pip tool), its defaults: the face box grown by mask_scale 1.3 (scale_bb moves each edge
+  out by 0.3 of the box size, so the region is 1.6 times the box), a box (mean) filter with a kernel of half the grown
+  box in each dimension (cv2.blur, "bf = 2"), pasted inside the inscribed ellipse; "--boxes" pastes the whole box;
+  "--replacewith mosaic" fills cells of mosaicsize 20 px with the cell's top-left pixel colour. Reimplemented from
+  deface/deface.py (draw_det, scale_bb) of the 1.5.0 wheel. deface finds faces with CenterFace; here the filter is
+  applied to the same face boxes as every other setting, so only the filter is compared.
+"""
+
+from __future__ import annotations
+
+import zlib
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+
+@dataclass(frozen=True)
+class ExtraSpec:
+    method: str            # dppix | deface_blur | deface_mosaic
+    strength: float = 16   # dppix: cell size b in px (absolute) or cells across the face (relative); mosaic: cell px
+    mode: str = "absolute"
+    padding: int = 8       # dppix only; deface uses its own mask scale
+    m: int = 16            # dppix
+    eps: float = 0.5       # dppix
+    mask_scale: float = 1.3
+    ellipse: bool = True
+
+    @property
+    def key(self) -> str:
+        if self.method == "dppix":
+            return f"dppix_{self.mode[0]}{self.strength:g}_m{self.m}_e{self.eps:g}_p{self.padding}"
+        if self.method == "deface_blur":
+            return f"deface_blur_s{self.mask_scale:g}_{'ellipse' if self.ellipse else 'box'}"
+        return f"deface_mosaic_{self.strength:g}_s{self.mask_scale:g}"
+
+
+def laplace_scale(b: int, m: int, eps: float) -> float:
+    """Fan (2018): sensitivity of the cell mean is 255 m / b^2, so the Laplace scale is 255 m / (b^2 eps)."""
+    return 255.0 * m / (b * b * eps)
+
+
+def _region(frame, box, padding):
+    h, w = frame.shape[:2]
+    x, y, bw, bh = box
+    x1, y1 = max(0, int(x) - padding), max(0, int(y) - padding)
+    x2, y2 = min(w, int(x) + int(bw) + padding), min(h, int(y) + int(bh) + padding)
+    return x1, y1, x2, y2
+
+
+def dppix(frame, box, spec: ExtraSpec):
+    out = frame.copy()
+    x1, y1, x2, y2 = _region(frame, box, spec.padding)
+    if x2 <= x1 or y2 <= y1:
+        return out
+    b = int(round(spec.strength)) if spec.mode == "absolute" else max(1, int(round(box[2] / max(spec.strength, 1e-6))))
+    roi = out[y1:y2, x1:x2].astype(np.float64)
+    seed = zlib.crc32(np.ascontiguousarray(frame[y1:y2, x1:x2]).tobytes()) ^ zlib.crc32(spec.key.encode())
+    rng = np.random.default_rng(seed)
+    scale = laplace_scale(b, spec.m, spec.eps)
+    for cy in range(0, roi.shape[0], b):
+        for cx in range(0, roi.shape[1], b):
+            cell = roi[cy:cy + b, cx:cx + b]
+            # Fan divides by b^2 for every cell; edge cells of a cropped region are smaller, so use their own area
+            mean = cell.reshape(-1, cell.shape[-1]).mean(0)
+            cell[...] = np.clip(mean + rng.laplace(0.0, scale, size=mean.shape), 0, 255)
+    out[y1:y2, x1:x2] = np.round(roi).astype(frame.dtype)
+    return out
+
+
+def scale_bb(x1, y1, x2, y2, mask_scale=1.0):
+    """deface 1.5.0 scale_bb, verbatim in effect."""
+    s = mask_scale - 1.0
+    h, w = y2 - y1, x2 - x1
+    return np.round([x1 - w * s, y1 - h * s, x2 + w * s, y2 + h * s]).astype(int)
+
+
+def deface_filter(frame, box, spec: ExtraSpec):
+    out = frame.copy()
+    H, W = frame.shape[:2]
+    x, y, bw, bh = (int(v) for v in box)
+    x1, y1, x2, y2 = scale_bb(x, y, x + bw, y + bh, spec.mask_scale)
+    x1, y1, x2, y2 = max(0, x1), max(0, y1), min(W, x2), min(H, y2)   # deface's numpy slicing clips the same way
+    if x2 - x1 < 2 or y2 - y1 < 2:
+        return out
+    if spec.method == "deface_blur":
+        roi = out[y1:y2, x1:x2]
+        blurred = cv2.blur(roi, (max(1, (x2 - x1) // 2), max(1, (y2 - y1) // 2)))
+        if spec.ellipse:
+            hh, ww = y2 - y1, x2 - x1
+            yy, xx = np.ogrid[:hh, :ww]
+            cy, cx, ry, rx = hh // 2, ww // 2, max(hh // 2, 1), max(ww // 2, 1)
+            inside = ((yy - cy) / ry) ** 2 + ((xx - cx) / rx) ** 2 < 1      # skimage.draw.ellipse: strict interior
+            roi[inside] = blurred[inside]
+        else:
+            out[y1:y2, x1:x2] = blurred
+        return out
+    if spec.method == "deface_mosaic":
+        size = int(spec.strength)
+        for yy in range(y1, y2, size):
+            for xx in range(x1, x2, size):
+                colour = frame[yy, xx].copy()
+                out[yy:min(y2, yy + size - 1) + 1, xx:min(x2, xx + size - 1) + 1] = colour   # cv2.rectangle is inclusive
+        return out
+    raise ValueError(spec.method)
+
+
+def anonymize(frame, box, spec: ExtraSpec):
+    return dppix(frame, box, spec) if spec.method == "dppix" else deface_filter(frame, box, spec)
+
+
+def extra_grid() -> list:
+    """The settings of run 2026-12-26-a, fixed before the run from the two sources above (plus controls)."""
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+
+    return [AnonSpec("clear"), AnonSpec("solid"),
+            ExtraSpec("dppix", 16, "absolute", 8, 16, 0.5),          # Fan's defaults (registered)
+            ExtraSpec("dppix", 16, "absolute", 8, 16, 0.1),          # Fan's eps sweep, ends
+            ExtraSpec("dppix", 16, "absolute", 8, 16, 1.0),
+            ExtraSpec("dppix", 16, "absolute", 8, 1, 0.5),           # one-pixel neighbourhood: weakest guarantee
+            AnonSpec("pixelate", 16, "absolute", 8),                 # the same cells without noise
+            ExtraSpec("dppix", 7, "relative", 8, 16, 0.5),           # our 29 px cap setting's cells, with DP noise
+            ExtraSpec("dppix", 7, "relative", 8, 1, 0.5),
+            ExtraSpec("deface_blur", mask_scale=1.3, ellipse=True),  # deface default (registered)
+            ExtraSpec("deface_blur", mask_scale=1.3, ellipse=False), # --boxes
+            ExtraSpec("deface_mosaic", 20, mask_scale=1.3)]          # --replacewith mosaic
