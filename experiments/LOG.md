@@ -693,3 +693,22 @@ Pre-registered before the run (analysis code `scripts/analyze_29b.py`, unit test
 - **Primary 2** (per size, solid mask, ft_both): a <= 0.05 -> "the solid mask holds against a fine-tuned attacker"; a > 0.10 -> "it does not hold"; otherwise no claim.
 - Reported whatever they show: the other opacities, the released view, FaceNet and SFace, the matched gallery, ft_clear and ft_matched. Sanity (asserted): clear and solid equal 21-b.
 - Expected beforehand (written now so it cannot be fitted later): at 90 % the 8-bit image keeps about 26 grey levels, so inversion should restore nearly everything (a close to the clear rate); the open part is whether YuNet still finds the face. The solid mask should stay near the linear head's 1.1 % and 0.1 %.
+
+## 2026-12-29 — results of 2026-12-29-b (`scripts/analyze_29b.py`, run on results of 21-b and 29-b)
+- All 20 jobs complete (8 of them empty by design); sanity against 21-b holds.
+- **Registered primary 1, both sizes: "an attacker who knows the opacity defeats the 90 % mask".** U 0.973 / 0.802 (96 / 29 px), a 0.988 / 0.985 after inversion, equal to clear faces (0.988 / 0.985).
+- **Registered primary 2, both sizes: "the solid mask holds against a fine-tuned attacker".** ft_both 0.0095 / 0.0018 (ft_clear 0.0065 / 0.0030, ft_matched 0.0068 / 0.0000); linear head 0.0110 / 0.0012.
+- Reported whatever it shows: inversion is not even needed. On the released 90 % image plain ArcFace names 0.976 / 0.949 and SFace 0.869 / 0.713, while plain FaceNet names 0.058 / 0.017: with FaceNet alone the mask would have looked useful under the cap (U 0.973 / 0.802). 95 %: U 0.307 / 0.053, ArcFace 0.737 / 0.762 released, 0.989 / 0.984 inverted. 98 %: U 0.000 / 0.000, ArcFace 0.267 / 0.204 released, 0.985 / 0.972 inverted: no detector finds the face and the attacker names almost everyone.
+- Limit: frames are uncompressed 8-bit images; compression may remove part of what inversion uses (next run).
+- No API cost.
+
+## 2026-12-29-c — free: settings just under the cap against a fine-tuned ArcFace; semi-transparent masks after compression
+Pre-registered before the run (analysis code `scripts/analyze_29c.py`, unit tests in `tests/unit/test_opacity_mask.py`, 9 pass on synthetic images). No LLM jobs.
+- Why (1): 21-b's rule picked the most useful setting under the cap for a linear head (29 px, 7 blocks, U 0.803, a 0.071), and 29-a showed 0.171 for it after fine-tuning. The grid also holds a coarser setting, 6 blocks with padding 8, at U 0.632 and a 0.021. If that one holds, "no useful setting survives a fine-tuned attacker" would be wrong, and the paper must say so. It was picked from the 21-b grid as the most useful setting with a <= 0.05, before any fine-tuned number for it existed.
+- Why (2): real footage is compressed; 29-b used uncompressed frames.
+- **finetuned_coarse**: the attacker of 29-a on pixelate_r6_p8, pixelate_r6_p15, pixelate_r5_p0, gaussian_r85_p0 and gaussian_r90_p8 (the last two are 21-b's choices at 96 px), both sizes, 10 jobs.
+- **opacity_jpeg**: 90 and 95 % masks, whole frame compressed at JPEG quality 75, 50 and 30, released and inverted, 1,680 people, three recognizers, both sizes, 10 jobs. JPEG stands in for a video codec, which adds temporal prediction.
+- **Primary 1** (29 px, pixelate_r6_p8, ft_both): U >= 0.50 and a <= 0.12 -> "a useful setting under the cap holds against a fine-tuned ArcFace"; a > 0.20 -> "defeated"; otherwise no claim.
+- **Primary 2** (per size, 90 %, quality 75, inverted; a = better of plain and trained ArcFace, U on the released frame): a > 0.20 -> "compression does not protect the 90 % mask"; U >= 0.50 and a <= 0.12 -> "useful under the cap once compressed"; otherwise no claim.
+- Reported whatever they show: everything else above.
+- Expected beforehand (written now so it cannot be fitted later): (1) open, by 29-a's ratios (2.4 at 7 blocks, 3.3 at the coarsest setting) about 0.05 to 0.07, so it probably holds on photos; (2) quality 75 should leave most of the face, quality 30 may not.

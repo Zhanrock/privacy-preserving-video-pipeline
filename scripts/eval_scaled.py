@@ -124,6 +124,7 @@ def main() -> None:
     ap.add_argument("--grid", action="store_true", help="score strength_grid() instead of the settings of --runs")
     ap.add_argument("--extra", action="store_true", help="score extra_anonymizers.extra_grid() (DP-Pix, deface; run 2026-12-26-a)")
     ap.add_argument("--opacity", action="store_true", help="score extra_anonymizers.opacity_grid() (semi-transparent masks; run 2026-12-29-b)")
+    ap.add_argument("--jpeg", action="store_true", help="with --opacity: score opacity_jpeg_grid() instead (run 2026-12-29-c)")
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
@@ -174,7 +175,7 @@ def main() -> None:
             print("MISSING", r, missing[r], flush=True)
     assert emb and ("arcface" in emb or "arcface" not in args.recognizers), "the searches' own recognizer is required"
     clear = {r: e(faces.clear_crops)[order] for r, e in emb.items()}
-    todo = [(s, []) for s in (xa.extra_grid() if args.extra else xa.opacity_grid())] if args.extra or args.opacity else strength_grid() if args.grid else (settings_at(args.runs, args.reid_scale, args.budgets, args.methods) if args.budgets else settings(args.runs, args.reid_scale))
+    todo = [(s, []) for s in (xa.extra_grid() if args.extra else xa.opacity_jpeg_grid() if args.jpeg else xa.opacity_grid())] if args.extra or args.opacity else strength_grid() if args.grid else (settings_at(args.runs, args.reid_scale, args.budgets, args.methods) if args.budgets else settings(args.runs, args.reid_scale))
     res = {"method": "scaled", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_people_found": n, "chance": 1 / len(people),
            "median_face_px": faces.face_px, "head": HEAD, "missing_recognizers": missing, "folds": folds.tolist(),

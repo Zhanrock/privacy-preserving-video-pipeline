@@ -124,6 +124,14 @@ case $M in
                     ls -la models/ ; sha256sum $Y 2>/dev/null || echo "YOLOX model not available: HOG only"
                     case "$M" in person_pad0) PA="--pad 0";; person_padrel) PA="--pad rel0.15";; person_pad0_min20) PA="--pad 0 --min-anon-face 20";; esac
                     python scripts/eval_person_utility.py --runs results/2026-12-16-a results/2026-12-18-a --part $R --parts 10 --breakdown $PA --out $O/$TAG.json ;;
+  finetuned_coarse) # free (2026-12-29-c): finetuned_arcface on settings just under the cap; repeat r = setting r
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
+                    python -c "import onnx2torch" 2>/dev/null || pip install -q --no-deps "onnx2torch==1.5.15"
+                    python scripts/eval_finetuned_arcface.py --settings pixelate_r6_p8 pixelate_r6_p15 pixelate_r5_p0 gaussian_r85_p0 gaussian_r90_p8 --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --out $O/$TAG.json ;;
+  opacity_jpeg)     # free (2026-12-29-c): the semi-transparent masks of 29-b after JPEG compression of the frame
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_scaled.py --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --opacity --jpeg --part $R --parts 5 --out $O/$TAG.json ;;
   finetuned_solid)  # free (2026-12-29-b, mock review 4): finetuned_arcface on the solid mask; repeat 0 does the work, the others write an empty result
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"

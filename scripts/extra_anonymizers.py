@@ -45,11 +45,12 @@ class ExtraSpec:
     mask_scale: float = 1.3
     ellipse: bool = True
     invert: bool = False   # opacity only: the attacker's view after undoing the blend
+    jpeg: int = 0          # opacity only: JPEG quality of the released frame (0 = uncompressed; run 2026-12-29-c)
 
     @property
     def key(self) -> str:
         if self.method == "opacity":
-            return f"opacity_{self.strength:g}_p{self.padding}" + ("_inv" if self.invert else "")
+            return f"opacity_{self.strength:g}_p{self.padding}" + (f"_j{self.jpeg}" if self.jpeg else "") + ("_inv" if self.invert else "")
         if self.method == "dppix":
             return f"dppix_{self.mode[0]}{self.strength:g}_m{self.m}_e{self.eps:g}_p{self.padding}"
         if self.method == "deface_blur":
@@ -135,10 +136,13 @@ def opacity_mask(frame, box, spec: ExtraSpec):
     keep = 1.0 - spec.strength / 100.0
     if not 0.0 < keep <= 1.0:
         raise ValueError("opacity must be in [0, 100)")
-    roi = np.round(out[y1:y2, x1:x2].astype(np.float64) * keep)
+    out[y1:y2, x1:x2] = np.round(out[y1:y2, x1:x2].astype(np.float64) * keep).astype(frame.dtype)
+    if spec.jpeg:                                   # the whole released frame is compressed, as a stream would be
+        ok, buf = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, spec.jpeg])
+        assert ok
+        out = cv2.imdecode(buf, cv2.IMREAD_COLOR)
     if spec.invert:
-        roi = np.clip(np.round(roi / keep), 0, 255)
-    out[y1:y2, x1:x2] = roi.astype(frame.dtype)
+        out[y1:y2, x1:x2] = np.clip(np.round(out[y1:y2, x1:x2].astype(np.float64) / keep), 0, 255).astype(frame.dtype)
     return out
 
 
@@ -171,3 +175,11 @@ def opacity_grid() -> list:
 
     return [AnonSpec("clear"), AnonSpec("solid")] + [
         ExtraSpec("opacity", o, "relative", 8, invert=inv) for o in (80, 90, 95, 98) for inv in (False, True)]
+
+
+def opacity_jpeg_grid() -> list:
+    """The settings of run 2026-12-29-c, fixed before the run: the masks of 29-b after JPEG compression of the frame."""
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+
+    return [AnonSpec("clear"), AnonSpec("solid")] + [
+        ExtraSpec("opacity", o, "relative", 8, invert=inv, jpeg=q) for o in (90, 95) for q in (75, 50, 30) for inv in (False, True)]

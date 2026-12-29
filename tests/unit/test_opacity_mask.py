@@ -47,3 +47,21 @@ def test_verdicts():
     assert an.primary_opacity(0.21, 0.9).startswith("an attacker")
     assert an.primary_opacity(0.15, 0.9) == an.primary_opacity(0.05, 0.3) == "no claim"
     assert "holds" in an.primary_solid(0.05) and "not hold" in an.primary_solid(0.11) and an.primary_solid(0.07) == "no claim"
+
+
+def test_jpeg_variant_compresses_then_inverts():
+    f = img()
+    a = xa.anonymize(f, BOX, xa.ExtraSpec("opacity", 90, "relative", 8, jpeg=75))
+    b = xa.anonymize(f, BOX, xa.ExtraSpec("opacity", 90, "relative", 8, jpeg=75, invert=True))
+    assert a.shape == f.shape and not np.array_equal(a, xa.anonymize(f, BOX, xa.ExtraSpec("opacity", 90, "relative", 8)))
+    x, y, w, h = BOX
+    assert b[y:y + h, x:x + w].mean() > 5 * a[y:y + h, x:x + w].mean()
+    keys = [s.key for s in xa.opacity_jpeg_grid()]
+    assert len(set(keys)) == len(keys) == 14 and "opacity_90_p8_j75_inv" in keys
+
+
+def test_verdicts_29c():
+    import analyze_29c as c
+    assert c.primary_coarse(0.12, 0.5).startswith("a useful") and c.primary_coarse(0.21, 0.9) == "defeated"
+    assert c.primary_coarse(0.05, 0.4) == c.primary_coarse(0.15, 0.9) == "no claim"
+    assert "does not protect" in c.primary_jpeg(0.21, 0.9) and "useful" in c.primary_jpeg(0.1, 0.6) and c.primary_jpeg(0.1, 0.3) == "no claim"
