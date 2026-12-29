@@ -154,6 +154,7 @@ def main() -> None:
     ap.add_argument("--grid", action="store_true",
                     help="score eval_scaled.strength_grid() instead of the settings of --runs (2026-12-24-a)")
     ap.add_argument("--opacity", action="store_true", help="score extra_anonymizers.opacity_grid() (2026-12-29-d)")
+    ap.add_argument("--restore", nargs="+", default=None, help="setting keys: also score a restoring attacker (eval_restorer.py) trained on grey, probe-sized photos of the one-photo LFW people (2026-12-29-f)")
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
@@ -163,8 +164,8 @@ def main() -> None:
     ap.add_argument("--extra-seed", type=int, default=2020)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
-    if bool(args.runs) + args.grid + args.opacity != 1:
-        ap.error("give exactly one of --runs, --grid, --opacity")
+    if bool(args.runs) + args.grid + args.opacity + bool(args.restore) != 1:
+        ap.error("give exactly one of --runs, --grid, --opacity, --restore")
     t0 = time.time()
 
     import extra_anonymizers as xa
@@ -258,6 +259,11 @@ def main() -> None:
     if args.grid:
         from eval_scaled import strength_grid
         todo = strength_grid()
+    elif args.restore:
+        from eval_finetuned_attacker import parse_key
+        todo = [(parse_key(k), []) for k in args.restore]
+        singles = Path(tempfile.mkdtemp()) / "singles"
+        build_train_gallery(args.lfw, singles, {p.name for p in folder.iterdir()}, min_photos=1, cap=1)
     elif args.opacity:
         todo = [(s, []) for s in xa.opacity_grid()]
     else:
@@ -284,6 +290,22 @@ def main() -> None:
         for name, e in emb.items():
             r["recognizers"][name] = score(e([c for c, _ in pc]), who, track, still_c[name], e(sc), lfw_c[name],
                                            e(lc).reshape(2, n, -1), folds)
+        if args.restore and spec.method != "clear":
+            import eval_restorer as er
+            P = []
+            for f in sorted(singles.glob("*/*.jpg")):
+                full = grey(cv2.imread(str(f)))
+                d = T._detect(full)
+                v = d and er.pair(T, full, px / d[0][2], spec, _iou)
+                if v:
+                    P.append(v[:2])
+            net, info = er.train(np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), log=lambda s: print(s, flush=True),
+                                 budget=args.max_minutes * 60 - (time.time() - t0))
+            e, R = emb["arcface"], lambda crops: er.restore(net, crops)
+            r["restored"] = score(e(R([c for c, _ in pc])), who, track, still_c["arcface"], e(R(sc)), lfw_c["arcface"],
+                                  e(R(lc)).reshape(2, n, -1), folds)
+            r["restorer_train"] = {**info, "n_photos": len(P)}
+            print("restored", {u: {a: round(x["acc"], 3) for a, x in w.items()} for u, w in r["restored"].items()}, flush=True)
         res["results"].append(r)
         res["complete"] = len(res["results"]) == len(mine)
         args.out.write_text(json.dumps(res, default=str))

@@ -10,6 +10,11 @@ Called by experiments/run_one.sh (method "restorer", run 2026-12-29-d). No LLM c
              29 px faces it also learns to upsample. L1 loss, Adam 1e-3 with cosine decay, batch 16, flips, EPOCHS epochs.
   attack     restored probes against clear gallery photos (raw_clear_half) and with the linear head of eval_scaled.py on
              restored crops (trained), frozen ArcFace; next to the same numbers without restoration.
+A job name may carry options after the setting key (run 2026-12-29-f): "@j75" compresses every anonymized frame, training and
+test, at that JPEG quality; "@s1" changes the training seed; "@fold" trains one network per fold on the other fold's people
+(the people the linear head sees) instead of the one-photo people. "head_more" is the linear head on UNRESTORED crops fitted
+with the one-photo people added, so that method and amount of training data can be told apart. "fallback" is the share of
+test crops for which the detector found no face and the crop was cut with the clear frame's box.
 One setting per job: repeat r scores --settings[r] (default SETTINGS; run 2026-12-29-e gives its own list). Hits are stored per person as in eval_scaled.py.
 """
 
@@ -119,7 +124,32 @@ def restore(net, crops, batch=64):
     return out
 
 
-def pair(tools, full, scale, spec, iou):
+def parse_job(name):
+    """"gaussian_r70_p15@j75@s1" -> (spec, {"jpeg": 75, "seed": 1, "fold": False})."""
+    import extra_anonymizers as xa
+
+    key, *opts = name.split("@")
+    o = {"jpeg": 0, "seed": 0, "fold": False}
+    for x in opts:
+        if x == "fold":
+            o["fold"] = True
+        elif x[0] in "js" and x[1:].isdigit():
+            o["jpeg" if x[0] == "j" else "seed"] = int(x[1:])
+        else:
+            raise ValueError(name)
+    extra = {"deface": xa.ExtraSpec("deface_blur", mask_scale=1.3, ellipse=True), "dppix": xa.ExtraSpec("dppix", 16, "absolute", 8, 16, 0.5)}
+    return extra.get(key) or parse_key(key), o
+
+
+def compress(im, quality):
+    if not quality:
+        return im
+    ok, buf = cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    assert ok
+    return cv2.imdecode(buf, cv2.IMREAD_COLOR)
+
+
+def pair(tools, full, scale, spec, iou, jpeg=0):
     """(anonymized crop, clear full-resolution crop under the same transform, clear aligned gallery crop, found) or None."""
     from privacy_pipeline.attacks.reid_eval import ARCFACE_TEMPLATE
 
@@ -128,7 +158,7 @@ def pair(tools, full, scale, spec, iou):
     if dc is None or d is None:
         return None
     box = d[0]
-    a = tools.anonymize(frame, box, spec)
+    a = compress(tools.anonymize(frame, box, spec), jpeg)
     da = tools._detect(a)
     if da is not None:
         crop = tools._align(a, da[1])
@@ -137,7 +167,7 @@ def pair(tools, full, scale, spec, iou):
     else:
         crop = tools._crop(a, box)
         target = tools._crop(full, tuple(int(round(v / scale)) for v in box))
-    return crop, target, tools._align(full, dc[1]), da is not None and iou(da[0], box) >= 0.5
+    return crop, target, tools._align(full, dc[1]), da is not None and iou(da[0], box) >= 0.5, da is None
 
 
 def main() -> None:
@@ -152,9 +182,10 @@ def main() -> None:
     args = ap.parse_args()
     t0 = time.time()
 
+    import extra_anonymizers as xa
     import recognizers as rec
-    from eval_scaled import pack, score
-    from eval_trained_attacker import build_train_gallery
+    from eval_scaled import HEAD, hits, pack, score, unpack
+    from eval_trained_attacker import build_train_gallery, fit
     from privacy_pipeline.attacks.reid_eval import ReIDEvaluator, _iou
 
     class Tools(ReIDEvaluator):
@@ -162,7 +193,10 @@ def main() -> None:
             self._det = cv2.FaceDetectorYN.create(str(REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx"), "",
                                                   (320, 320), score_threshold=0.45, nms_threshold=0.3)
 
-    T, spec = Tools(), parse_key(args.settings[args.part])
+        def anonymize(self, frame, box, spec):
+            return xa.anonymize(frame, box, spec) if isinstance(spec, xa.ExtraSpec) else super().anonymize(frame, box, spec)
+
+    T, (spec, opt) = Tools(), parse_job(args.settings[args.part])
     root = Path(tempfile.mkdtemp())
     build_train_gallery(args.lfw, root / "test", set(), min_photos=2, cap=2)
     tested = {p.name for p in (root / "test").iterdir()}
@@ -171,16 +205,17 @@ def main() -> None:
 
     def load(folder):
         for p in sorted(folder.iterdir()):
-            yield p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou) for f in sorted(p.glob("*.jpg"))]
+            yield p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou, opt["jpeg"]) for f in sorted(p.glob("*.jpg"))]
 
     P = [v[0] for _, v in load(root / "train") if v[0]]
-    X, Y = np.stack([p[0] for p in P]), np.stack([p[1] for p in P])
+    X, Y, XC = np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), [p[2] for p in P]
     del P
-    names, A, C, F = [], [], [], []
+    names, A, B, C, F, L = [], [], [], [], [], []
     for name, v in load(root / "test"):
         if len(v) == 2 and all(v):
             names.append(name)
-            A.append([p[0] for p in v]); C.append([p[2] for p in v]); F.append([p[3] for p in v])   # noqa: E702
+            A.append([p[0] for p in v]); B.append([p[1] for p in v]); C.append([p[2] for p in v])   # noqa: E702
+            F.append([p[3] for p in v]); L.append([p[4] for p in v])   # noqa: E702
     n = len(names)
     people, folds = np.array(names), np.random.default_rng(0).permutation(n) % 2
     flat = lambda Z: [z[g] for g in (0, 1) for z in Z]   # noqa: E731  photo-major
@@ -190,10 +225,37 @@ def main() -> None:
     emb = lambda crops: e(crops).reshape(2, n, -1)       # noqa: E731
     clear, anon = emb(flat(C)), emb(flat(A))
     base = score(anon, clear, people, folds)
-    net, info = train(X, Y, args.epochs, budget=args.max_minutes * 60 - (time.time() - t0), log=lambda s: print(s, flush=True))
-    rest = score(emb(restore(net, flat(A))), clear, people, folds)
+    # the linear head on unrestored crops with the one-photo people added to its training set
+    xa_e, xc_e, more = e(list(X)), e(XC), np.zeros((2, n), bool)
+    extra_ids = np.array([f"extra{i}" for i in range(len(X))])
+    for k in (0, 1):
+        test, tr = folds == k, folds != k
+        head = fit(*HEAD, np.concatenate([*anon[:, tr], xa_e]), np.concatenate([*clear[:, tr], xc_e]),
+                   np.concatenate([people[tr], people[tr], extra_ids]))
+        for g in (0, 1):
+            more[g, test] = hits(head(anon[1 - g][test], clear[g][test], anon[g][test]), people[test], people[test])
+    print(f"head_more {more.mean():.3f}", flush=True)
+    say = lambda s: print(s, flush=True)                 # noqa: E731
+    left = args.max_minutes * 60 - (time.time() - t0)
+    if not opt["fold"]:
+        net, info = train(X, Y, args.epochs, seed=opt["seed"], budget=left, log=say)
+        rest = score(emb(restore(net, flat(A))), clear, people, folds)
+    else:
+        H, infos, fa, fb = {}, [], np.stack(flat(A)), np.stack(flat(B))
+        for k in (0, 1):
+            tr2 = np.tile(folds != k, 2)
+            # twice as many photos per person but fewer people: keep the number of steps of the default attacker
+            net, inf = train(fa[tr2], fb[tr2], round(args.epochs * len(X) / tr2.sum()), seed=opt["seed"], budget=left * 0.45, log=say)
+            infos.append(inf)
+            for a, v in score(emb(restore(net, flat(A))), clear, people, folds).items():
+                h = np.array([unpack(s, n) for s in v["hits"]])
+                H.setdefault(a, np.zeros((2, n), bool))[:, folds == k] = h[:, folds == k]
+        rest = {a: {"acc": float(h.mean()), "hits": [pack(h[0]), pack(h[1])]} for a, h in H.items()}
+        info = {"epochs_run": min(i["epochs_run"] for i in infos), "epochs_planned": infos[0]["epochs_planned"], "folds": infos}
+        info["epochs_run"] = info["epochs_planned"] if all(i["epochs_run"] == i["epochs_planned"] for i in infos) else info["epochs_run"]
     F = np.array(F)
-    res = {"method": "restorer", "reid_scale": args.reid_scale, "part": args.part, "setting": spec.key, "spec": asdict(spec),
+    res = {"method": "restorer", "reid_scale": args.reid_scale, "part": args.part, "setting": spec.key, "job": args.settings[args.part], **opt, "spec": asdict(spec), "fallback": float(np.mean(L)),
+           "head_more": {"acc": float(more.mean()), "hits": [pack(more[0]), pack(more[1])]},
            "n_people": n, "n_train_photos": len(X), "folds": folds.tolist(), "utility": float(F.mean()),
            "found": [pack(F[:, 0]), pack(F[:, 1])], "unrestored": base, "restored": rest, "train": info,
            "complete": info["epochs_run"] == info["epochs_planned"], "minutes": (time.time() - t0) / 60}

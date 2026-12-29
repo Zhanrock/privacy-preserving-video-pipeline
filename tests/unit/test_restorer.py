@@ -43,8 +43,8 @@ def test_target_shares_the_crop_of_the_anonymized_face():
             return ReIDEvaluator._align(frame, lmk)
 
     full = cv2.resize(np.random.default_rng(1).integers(0, 256, (12, 12, 3), dtype=np.uint8), (200, 200))
-    crop, target, _, found = r.pair(T(), full, 0.5, None, lambda a, b: 1.0)
-    assert found and np.abs(crop.astype(int) - target).mean() < 8
+    crop, target, _, found, lost = r.pair(T(), full, 0.5, None, lambda a, b: 1.0)
+    assert found and not lost and np.abs(crop.astype(int) - target).mean() < 8
 
 
 def test_verdicts():
@@ -56,3 +56,12 @@ def test_verdicts():
 def test_verdict_29e():
     import analyze_29e as e
     assert e.verdict([0.13, 0.5]).startswith("no setting") and "survives" in e.verdict([0.09, 0.5]) and e.verdict([0.11, 0.5]) == "no claim"
+
+
+def test_job_options_and_29f_verdicts():
+    import analyze_29f as f
+    s, o = r.parse_job("pixelate_r7_p8@j75@s2")
+    assert s.key == "pixelate_r7_p8" and o == {"jpeg": 75, "seed": 2, "fold": False}
+    assert r.parse_job("deface")[0].key.startswith("deface") and r.parse_job("gaussian_r70_p15@fold")[1]["fold"]
+    assert f.lift(0.05, "a", "b") == "a" and f.lift(0.0, "a", "b") == "b" and f.lift(0.03, "a", "b") == "no claim"
+    assert "makes a" in f.rescued([(0.6, 0.09), (0.7, 0.4)]) and "does not" in f.rescued([(0.6, 0.13), (0.3, 0.02)]) and f.rescued([(0.6, 0.11)]) == "no claim"

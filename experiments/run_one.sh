@@ -124,6 +124,18 @@ case $M in
                     ls -la models/ ; sha256sum $Y 2>/dev/null || echo "YOLOX model not available: HOG only"
                     case "$M" in person_pad0) PA="--pad 0";; person_padrel) PA="--pad rel0.15";; person_pad0_min20) PA="--pad 0 --min-anon-face 20";; esac
                     python scripts/eval_person_utility.py --runs results/2026-12-16-a results/2026-12-18-a --part $R --parts 10 --breakdown $PA --out $O/$TAG.json ;;
+  restorer_opts)    # free (2026-12-29-f): the restoring attacker after compression, with other seeds, with the linear head's own people, on published defaults
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_restorer.py --settings gaussian_r70_p15@j75 pixelate_r7_p8@j75 pixelate_r6_p8@j75 gaussian_r70_p15@j50 pixelate_r7_p8@j50 pixelate_r6_p8@j50 \
+                      gaussian_r70_p15@fold pixelate_r7_p8@fold deface dppix pixelate_r4_p0 gaussian_r100_p8 gaussian_r70_p15@s1 pixelate_r7_p8@s1 gaussian_r70_p15@s2 pixelate_r7_p8@s2 \
+                      --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --out $O/$TAG.json ;;
+  chokepoint_restore) # free (2026-12-29-f): the restoring attacker on surveillance video; repeats 4+ write an empty result
+                    if (( R >= 4 )); then echo '{"method": "chokepoint_restore", "results": []}' > $O/$TAG.json; else
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                    for f in P1E Still; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 5 --retry-delay 20 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                    python scripts/eval_chokepoint.py --faces /tmp/cp/P1E.tar.xz --stills /tmp/cp/Still.tar.xz --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S \
+                      --recognizers arcface --restore gaussian_r50_p8 gaussian_r70_p15 pixelate_r7_p8 solid --part $R --parts 4 --out $O/$TAG.json; fi ;;
   restorer_more)    # free (2026-12-29-e): the restoring attacker on a solid-mask control and the remaining candidate settings
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_restorer.py --settings solid pixelate_r5_p0 pixelate_r7_p15 pixelate_r6_p15 gaussian_r95_p15 gaussian_r95_p8 pixelate_r5_p8 pixelate_r10_p0 pixelate_r12_p0 \
