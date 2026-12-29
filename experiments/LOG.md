@@ -712,3 +712,12 @@ Pre-registered before the run (analysis code `scripts/analyze_29c.py`, unit test
 - **Primary 2** (per size, 90 %, quality 75, inverted; a = better of plain and trained ArcFace, U on the released frame): a > 0.20 -> "compression does not protect the 90 % mask"; U >= 0.50 and a <= 0.12 -> "useful under the cap once compressed"; otherwise no claim.
 - Reported whatever they show: everything else above.
 - Expected beforehand (written now so it cannot be fitted later): (1) open, by 29-a's ratios (2.4 at 7 blocks, 3.3 at the coarsest setting) about 0.05 to 0.07, so it probably holds on photos; (2) quality 75 should leave most of the face, quality 30 may not.
+
+## 2026-12-29 — results of 2026-12-29-c (`scripts/analyze_29c.py`)
+- All 20 jobs complete, 15 of 15 epochs.
+- **Registered primary 1 (29 px, pixelate_r6_p8): "a useful setting under the cap holds against a fine-tuned ArcFace".** U 0.632, ft_both 0.0735 (ft_clear 0.0565, ft_matched 0.0387; linear head 0.021). On the video of 24-a the same setting keeps 0.009 of faces detectable.
+- **Registered primary 2, both sizes: "compression does not protect the 90 % mask".** Quality 75, inverted: a 0.985 / 0.636 (96 / 29 px), U of the released frame 0.957 / 0.648.
+- Reported whatever it shows, fine-tuned (ft_both; U): 29 px pixelate_r6_p15 0.073 (0.542), pixelate_r5_p0 0.135 (0.780), gaussian_r85_p0 0.143 (0.421), gaussian_r90_p8 0.149 (0.626); 96 px gaussian_r85_p0 0.156 (0.474), gaussian_r90_p8 0.152 (0.462), pixelate_r6_p8 0.081 (0.001).
+  90 % mask at quality 50: 96 px 0.960 inverted (U 0.926); 29 px 0.230 released, 0.178 inverted (U 0.507). Quality 30: 96 px 0.746 released (U 0.895); 29 px 0.070 released (U 0.369). FaceNet alone would call the compressed mask safe everywhere on the released frame (at most 0.041).
+- Reading: 21-b's rule (most useful under the cap for a linear head) picks a setting that a fine-tuned attacker pushes over the cap; one step coarser holds on photos. Heavy compression, not the mask, hides small faces.
+- No API cost.
