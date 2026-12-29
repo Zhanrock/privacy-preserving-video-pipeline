@@ -749,3 +749,10 @@ Pre-registered before the run (analysis code `scripts/analyze_29e.py`, unit test
 - **Control** (per size): solid mask, best <= 0.02 after restoration; otherwise the attacker's numbers are not used.
 - **Primary** (29 px; the seven candidates of 29-d and this run; at 96 px the grid has none): all above 0.12 -> "no setting of the grid stays useful under the cap against the restoring attacker"; one at or below 0.10 -> "at least one setting survives"; otherwise no claim.
 - Expected beforehand (written now so it cannot be fitted later): the control passes; the candidates land between 0.15 and 0.40, pixelate_r6_p15 closest to the bar.
+
+## 2026-12-29 — results of 2026-12-29-e (`scripts/analyze_29e.py`)
+- All 18 jobs complete.
+- **Control passes at both sizes:** solid mask 0.0104 / 0.0030 after restoration (0.0110 / 0.0030 before).
+- **Registered primary (29 px): "no setting of the grid stays useful under the cap against the restoring attacker".** Seven candidates, before -> after: pixelate_r7_p8 0.071 -> 0.368, pixelate_r7_p15 0.061 -> 0.373, pixelate_r6_p8 0.021 -> 0.185, pixelate_r6_p15 0.021 -> 0.177, pixelate_r5_p0 0.081 -> 0.180, gaussian_r95_p8 0.096 -> 0.144, gaussian_r95_p15 0.100 -> 0.149. At 96 px the grid has no candidate even for the linear head.
+- Reported: pixelate_r5_p8 at 29 px 0.078 with U 0.422, below the bar for "useful"; pixelate_r10_p0 0.593 / 0.782 and pixelate_r12_p0 0.840 / 0.911 (96 / 29 px).
+- No API cost.
