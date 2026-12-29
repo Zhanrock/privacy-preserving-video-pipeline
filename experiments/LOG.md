@@ -734,3 +734,18 @@ Pre-registered before the run (analysis code `scripts/analyze_29d.py`, unit test
 - **Primary 3** (per size, video frames, 90 % mask as released, ArcFace best): a > 0.20 -> "the 90 % mask does not hide people on this video either"; U >= 0.50 and a <= 0.12 -> "useful under the cap on video"; otherwise no claim.
 - Reported whatever they show: every setting, size, opacity, view and recognizer.
 - Expected beforehand (written now so it cannot be fitted later): (1) small, L1 restorers average identity away, so between -0.05 and +0.05; (2) FaceNet was the weaker attacker, so the union should land near 0.09 to 0.11; (3) as on photos at native size, open at 29 px because the frames are dark and grey.
+
+## 2026-12-29 — results of 2026-12-29-d (`scripts/analyze_29d.py`)
+- All 30 jobs complete.
+- **Registered primary 1, both sizes: "restoring the face strengthens the attacker".** Mean change of best +0.182 (96 px) and +0.222 (29 px), far above what was expected. Before -> after: 96 px gaussian_r70_p15 0.269 -> 0.501, gaussian_r50_p8 0.612 -> 0.852, gaussian_r85_p0 0.101 -> 0.249, pixelate_r7_p8 0.029 -> 0.206, pixelate_r6_p8 0.020 -> 0.131; 29 px gaussian_r70_p15 0.230 -> 0.472, gaussian_r50_p8 0.501 -> 0.773, gaussian_r85_p0 0.089 -> 0.224, pixelate_r7_p8 0.071 -> 0.368, pixelate_r6_p8 0.021 -> 0.185.
+- **Registered primary 2 (29 px, 6 blocks): "holds against either fine-tuned recognizer".** FaceNet 0.028, ArcFace 0.074, union 0.090. But the restoring attacker reaches 0.185 on the same setting: 29-c's "a useful setting under the cap holds against a fine-tuned ArcFace" stays literally true and is not a statement about the strongest attacker.
+- **Registered primary 3, both sizes: "the 90 % mask does not hide people on this video either".** Released 90 % mask on ChokePoint frames: ArcFace 0.885 / 0.880, U only 0.045 / 0.021; inverted 0.978 / 0.988. FaceNet 0.000 released, 0.917 / 0.880 inverted. SFace 0.062 / 0.050 released, 0.921 / 0.896 inverted. 95 %: ArcFace 0.664 / 0.651 released. 98 %: 0.127 / 0.095 released, 0.381 / 0.258 inverted. Solid: 0.000.
+- No API cost.
+
+## 2026-12-29-e — free: control and remaining candidates for the restoring attacker
+Pre-registered before the run (analysis code `scripts/analyze_29e.py`, unit test in `tests/unit/test_restorer.py`). No LLM jobs.
+- Why: 29-d's attacker is much stronger than expected, so it needs a control in which the face is gone, and every setting that could still be useful under the cap has to face it, not only the two we had picked.
+- **restorer_more**: `scripts/eval_restorer.py` unchanged, on the solid mask (control), on the grid settings of 21-b with U >= 0.50 and linear head <= 0.10 at 29 px that 29-d did not cover (pixelate_r5_p0, pixelate_r7_p15, pixelate_r6_p15, gaussian_r95_p15, gaussian_r95_p8), and, reported only, pixelate_r5_p8, pixelate_r10_p0 and pixelate_r12_p0. Both sizes, 18 jobs.
+- **Control** (per size): solid mask, best <= 0.02 after restoration; otherwise the attacker's numbers are not used.
+- **Primary** (29 px; the seven candidates of 29-d and this run; at 96 px the grid has none): all above 0.12 -> "no setting of the grid stays useful under the cap against the restoring attacker"; one at or below 0.10 -> "at least one setting survives"; otherwise no claim.
+- Expected beforehand (written now so it cannot be fitted later): the control passes; the candidates land between 0.15 and 0.40, pixelate_r6_p15 closest to the bar.

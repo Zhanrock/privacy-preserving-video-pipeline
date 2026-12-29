@@ -124,6 +124,10 @@ case $M in
                     ls -la models/ ; sha256sum $Y 2>/dev/null || echo "YOLOX model not available: HOG only"
                     case "$M" in person_pad0) PA="--pad 0";; person_padrel) PA="--pad rel0.15";; person_pad0_min20) PA="--pad 0 --min-anon-face 20";; esac
                     python scripts/eval_person_utility.py --runs results/2026-12-16-a results/2026-12-18-a --part $R --parts 10 --breakdown $PA --out $O/$TAG.json ;;
+  restorer_more)    # free (2026-12-29-e): the restoring attacker on a solid-mask control and the remaining candidate settings
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_restorer.py --settings solid pixelate_r5_p0 pixelate_r7_p15 pixelate_r6_p15 gaussian_r95_p15 gaussian_r95_p8 pixelate_r5_p8 pixelate_r10_p0 pixelate_r12_p0 \
+                      --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --out $O/$TAG.json ;;
   restorer)         # free (2026-12-29-d): a U-Net trained on untested people restores the face, then ArcFace; repeat r = setting r
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_restorer.py --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --out $O/$TAG.json ;;

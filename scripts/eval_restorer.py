@@ -10,7 +10,7 @@ Called by experiments/run_one.sh (method "restorer", run 2026-12-29-d). No LLM c
              29 px faces it also learns to upsample. L1 loss, Adam 1e-3 with cosine decay, batch 16, flips, EPOCHS epochs.
   attack     restored probes against clear gallery photos (raw_clear_half) and with the linear head of eval_scaled.py on
              restored crops (trained), frozen ArcFace; next to the same numbers without restoration.
-One setting per job: repeat r scores SETTINGS[r]. Hits are stored per person as in eval_scaled.py.
+One setting per job: repeat r scores --settings[r] (default SETTINGS; run 2026-12-29-e gives its own list). Hits are stored per person as in eval_scaled.py.
 """
 
 from __future__ import annotations
@@ -146,6 +146,7 @@ def main() -> None:
     ap.add_argument("--reid-scale", type=float, default=1.0)
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--epochs", type=int, default=EPOCHS)
+    ap.add_argument("--settings", nargs="+", default=list(SETTINGS))
     ap.add_argument("--max-minutes", type=float, default=150)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -161,7 +162,7 @@ def main() -> None:
             self._det = cv2.FaceDetectorYN.create(str(REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx"), "",
                                                   (320, 320), score_threshold=0.45, nms_threshold=0.3)
 
-    T, spec = Tools(), parse_key(SETTINGS[args.part])
+    T, spec = Tools(), parse_key(args.settings[args.part])
     root = Path(tempfile.mkdtemp())
     build_train_gallery(args.lfw, root / "test", set(), min_photos=2, cap=2)
     tested = {p.name for p in (root / "test").iterdir()}

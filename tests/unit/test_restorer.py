@@ -51,3 +51,8 @@ def test_verdicts():
     assert "strengthens" in an.v_restore(0.05) and "little" in an.v_restore(0.0) and an.v_restore(0.03) == "no claim"
     assert "holds" in an.v_union(0.12) and an.v_union(0.21) == "defeated" and an.v_union(0.15) == "no claim"
     assert "not hide" in an.v_video(0.21, 0.9) and "useful" in an.v_video(0.1, 0.5) and an.v_video(0.1, 0.2) == "no claim"
+
+
+def test_verdict_29e():
+    import analyze_29e as e
+    assert e.verdict([0.13, 0.5]).startswith("no setting") and "survives" in e.verdict([0.09, 0.5]) and e.verdict([0.11, 0.5]) == "no claim"
