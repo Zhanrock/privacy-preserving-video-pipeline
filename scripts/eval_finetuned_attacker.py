@@ -100,6 +100,15 @@ def cosface_loss(torch, emb, W, y, s=30.0, m=0.2):
     return torch.nn.functional.cross_entropy(s * logits, y)
 
 
+def _train_mode(split, on: bool):
+    """Training mode for the trained part only (the frozen stem stays in eval mode)."""
+    if hasattr(split, "set_train"):                                    # ArcSplit (eval_finetuned_arcface.py)
+        split.set_train(on)
+        return
+    for n in split.top_names + ("last_linear", "last_bn"):
+        getattr(split.net, n).train(on)
+
+
 def finetune(split, feats, labels, epochs=10, batch=64, lr=1e-4, lr_head=1e-2, seed=0, time_left=None, log=print):
     """feats: (N, 2 flips, C, H, W) float16 stem outputs; labels 0..K-1. Trains split.top in place.
     Stops early (and says so) if the projected time would pass `time_left` seconds."""
@@ -112,8 +121,7 @@ def finetune(split, feats, labels, epochs=10, batch=64, lr=1e-4, lr_head=1e-2, s
     y_all = torch.from_numpy(labels.astype(np.int64))
     done, t0, losses = 0, time.time(), []
     for ep in range(epochs):
-        for n in split.top_names + ("last_linear", "last_bn"):
-            getattr(split.net, n).train()
+        _train_mode(split, True)
         idx, tot = g.permutation(len(labels)), 0.0
         for i in range(0, len(idx), batch):
             b = idx[i:i + batch]
@@ -133,8 +141,7 @@ def finetune(split, feats, labels, epochs=10, batch=64, lr=1e-4, lr_head=1e-2, s
         if time_left is not None and per * (done + 1) > time_left and done < epochs:
             log(f"  time: stopping after {done} epochs")
             break
-    for n in split.top_names + ("last_linear", "last_bn"):
-        getattr(split.net, n).eval()
+    _train_mode(split, False)
     return {"epochs_run": done, "epochs_planned": epochs, "loss": losses}
 
 
@@ -145,14 +152,16 @@ def embed_top(split, feats, batch=128):
                                for i in range(0, len(feats), batch)]).astype(np.float64)
 
 
-def stem_feats(split, crops, batch=64):
-    """(N, 2, C, H, W) float16: stem outputs of each crop and of its mirror image."""
+def stem_feats(split, crops, batch=64, pre=None):
+    """(N, 2, C, H, W) float16: stem outputs of each crop and of its mirror image. pre: crop -> CHW float32
+    (default FaceNet's)."""
     import recognizers as rec
 
+    pre = pre or rec.pre_facenet
     torch = split.torch
     out = []
     for i in range(0, len(crops), batch):
-        x = torch.from_numpy(np.stack([rec.pre_facenet(c) for c in crops[i:i + batch]]))
+        x = torch.from_numpy(np.stack([pre(c) for c in crops[i:i + batch]]))
         out.append(np.stack([split.frozen(x).numpy(), split.frozen(torch.flip(x, dims=[3])).numpy()], 1).astype(np.float16))
     return np.concatenate(out)
 
