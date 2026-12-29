@@ -1,7 +1,7 @@
 """
 extra_anonymizers.py -- two published anonymizers that do not come from our searches (run 2026-12-26-a)
 =====================================================================================================
-Imported by eval_scaled.py --extra. No LLM calls.
+Imported by eval_scaled.py --extra and --opacity. No LLM calls.
 
 Why: mock review 2 asks (S2) whether differentially private pixelization (DP-Pix; Fan, DBSec 2018) would change the
 re-identification picture, and (S4) whether our "no-search" default is free of hindsight. These settings are fixed by
@@ -19,6 +19,10 @@ their published sources, not by anything we measured:
   "--replacewith mosaic" fills cells of mosaicsize 20 px with the cell's top-left pixel colour. Reimplemented from
   deface/deface.py (draw_det, scale_bb) of the 1.5.0 wheel. deface finds faces with CenterFace; here the filter is
   applied to the same face boxes as every other setting, so only the filter is compared.
+* semi-transparent mask (run 2026-12-29-b; Korshunov et al., SPIE 8856, 2013, who recommend 90 % opacity because faces
+  stay detectable): a black box blended over the padded face region, y = round((1 - opacity) x) in 8 bits. The
+  "invert" variant is what an attacker who knows the opacity sees after dividing by (1 - opacity) again; only the
+  8-bit rounding is lost.
 """
 
 from __future__ import annotations
@@ -40,9 +44,12 @@ class ExtraSpec:
     eps: float = 0.5       # dppix
     mask_scale: float = 1.3
     ellipse: bool = True
+    invert: bool = False   # opacity only: the attacker's view after undoing the blend
 
     @property
     def key(self) -> str:
+        if self.method == "opacity":
+            return f"opacity_{self.strength:g}_p{self.padding}" + ("_inv" if self.invert else "")
         if self.method == "dppix":
             return f"dppix_{self.mode[0]}{self.strength:g}_m{self.m}_e{self.eps:g}_p{self.padding}"
         if self.method == "deface_blur":
@@ -120,7 +127,24 @@ def deface_filter(frame, box, spec: ExtraSpec):
     raise ValueError(spec.method)
 
 
+def opacity_mask(frame, box, spec: ExtraSpec):
+    out = frame.copy()
+    x1, y1, x2, y2 = _region(frame, box, spec.padding)
+    if x2 <= x1 or y2 <= y1:
+        return out
+    keep = 1.0 - spec.strength / 100.0
+    if not 0.0 < keep <= 1.0:
+        raise ValueError("opacity must be in [0, 100)")
+    roi = np.round(out[y1:y2, x1:x2].astype(np.float64) * keep)
+    if spec.invert:
+        roi = np.clip(np.round(roi / keep), 0, 255)
+    out[y1:y2, x1:x2] = roi.astype(frame.dtype)
+    return out
+
+
 def anonymize(frame, box, spec: ExtraSpec):
+    if spec.method == "opacity":
+        return opacity_mask(frame, box, spec)
     return dppix(frame, box, spec) if spec.method == "dppix" else deface_filter(frame, box, spec)
 
 
@@ -139,3 +163,11 @@ def extra_grid() -> list:
             ExtraSpec("deface_blur", mask_scale=1.3, ellipse=True),  # deface default (registered)
             ExtraSpec("deface_blur", mask_scale=1.3, ellipse=False), # --boxes
             ExtraSpec("deface_mosaic", 20, mask_scale=1.3)]          # --replacewith mosaic
+
+
+def opacity_grid() -> list:
+    """The settings of run 2026-12-29-b, fixed before the run: 90 % is the published recommendation (registered)."""
+    from privacy_pipeline.attacks.reid_eval import AnonSpec
+
+    return [AnonSpec("clear"), AnonSpec("solid")] + [
+        ExtraSpec("opacity", o, "relative", 8, invert=inv) for o in (80, 90, 95, 98) for inv in (False, True)]

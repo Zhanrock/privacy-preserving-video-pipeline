@@ -124,6 +124,14 @@ case $M in
                     ls -la models/ ; sha256sum $Y 2>/dev/null || echo "YOLOX model not available: HOG only"
                     case "$M" in person_pad0) PA="--pad 0";; person_padrel) PA="--pad rel0.15";; person_pad0_min20) PA="--pad 0 --min-anon-face 20";; esac
                     python scripts/eval_person_utility.py --runs results/2026-12-16-a results/2026-12-18-a --part $R --parts 10 --breakdown $PA --out $O/$TAG.json ;;
+  finetuned_solid)  # free (2026-12-29-b, mock review 4): finetuned_arcface on the solid mask; repeat 0 does the work, the others write an empty result
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
+                    python -c "import onnx2torch" 2>/dev/null || pip install -q --no-deps "onnx2torch==1.5.15"
+                    python scripts/eval_finetuned_arcface.py --settings solid --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --out $O/$TAG.json ;;
+  opacity_grid)     # free (2026-12-29-b, mock review 4): semi-transparent masks, as blended and as an attacker who knows the opacity inverts them
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_scaled.py --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --opacity --part $R --parts 5 --out $O/$TAG.json ;;
   finetuned_arcface) # free (2026-12-29-a, mock review 3 P2'): ArcFace (buffalo_l, converted with onnx2torch) fine-tuned from its fourth stage up, as 25-b; repeat r = setting r
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
