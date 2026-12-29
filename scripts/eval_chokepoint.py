@@ -153,6 +153,7 @@ def main() -> None:
     ap.add_argument("--runs", type=Path, nargs="+", default=[])
     ap.add_argument("--grid", action="store_true",
                     help="score eval_scaled.strength_grid() instead of the settings of --runs (2026-12-24-a)")
+    ap.add_argument("--opacity", action="store_true", help="score extra_anonymizers.opacity_grid() (2026-12-29-d)")
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
@@ -162,10 +163,11 @@ def main() -> None:
     ap.add_argument("--extra-seed", type=int, default=2020)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
-    if bool(args.runs) == args.grid:
-        ap.error("give either --runs or --grid")
+    if bool(args.runs) + args.grid + args.opacity != 1:
+        ap.error("give exactly one of --runs, --grid, --opacity")
     t0 = time.time()
 
+    import extra_anonymizers as xa
     from eval_attackers import settings
     from privacy_pipeline.attacks.reid_eval import AnonSpec, ReIDEvaluator, _iou
 
@@ -173,6 +175,9 @@ def main() -> None:
         def __init__(self):
             self._det = cv2.FaceDetectorYN.create(str(REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx"), "",
                                                   (320, 320), score_threshold=0.45, nms_threshold=0.3)
+
+        def anonymize(self, frame, box, spec):
+            return xa.anonymize(frame, box, spec) if isinstance(spec, xa.ExtraSpec) else super().anonymize(frame, box, spec)
 
     T = Tools()
 
@@ -253,6 +258,8 @@ def main() -> None:
     if args.grid:
         from eval_scaled import strength_grid
         todo = strength_grid()
+    elif args.opacity:
+        todo = [(s, []) for s in xa.opacity_grid()]
     else:
         todo = settings(args.runs, args.reid_scale) + extra_settings(args.extra, args.extra_seed,
                                                                      {s.key for s, _ in settings(args.runs, args.reid_scale)})

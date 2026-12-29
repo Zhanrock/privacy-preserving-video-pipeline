@@ -721,3 +721,16 @@ Pre-registered before the run (analysis code `scripts/analyze_29c.py`, unit test
   90 % mask at quality 50: 96 px 0.960 inverted (U 0.926); 29 px 0.230 released, 0.178 inverted (U 0.507). Quality 30: 96 px 0.746 released (U 0.895); 29 px 0.070 released (U 0.369). FaceNet alone would call the compressed mask safe everywhere on the released frame (at most 0.041).
 - Reading: 21-b's rule (most useful under the cap for a linear head) picks a setting that a fine-tuned attacker pushes over the cap; one step coarser holds on photos. Heavy compression, not the mask, hides small faces.
 - No API cost.
+
+## 2026-12-29-d — free: a restoring attacker; 6 blocks against a second fine-tuned recognizer; semi-transparent masks on video (mock review 2026-12-29b)
+Pre-registered before the run (analysis code `scripts/analyze_29d.py`, unit tests `tests/unit/test_restorer.py`, 4 pass on synthetic images; no run on real data in the session container). No LLM jobs.
+- Why: the paper calls its rates lower bounds without probing a restoring attacker; the 6-block setting was tested after 7 blocks had failed, against one fine-tuned recognizer only; the 90 % mask was recommended partly on ChokePoint and tested by us on photos only.
+- **restorer** (`scripts/eval_restorer.py`): a small U-Net (width 16, 15 epochs, L1) learns anonymized crop -> clear full-resolution crop on the LFW people with exactly one photo, none of whom is tested; then frozen ArcFace, plain and with the linear head refitted on restored crops. gaussian_r70_p15, gaussian_r50_p8, pixelate_r7_p8, pixelate_r6_p8, gaussian_r85_p0, both sizes, 10 jobs. This is a modest restorer, not Revelio's diffusion model.
+- **finetuned_facenet_coarse**: the attacker of 25-b on pixelate_r6_p8 and pixelate_r6_p15, both sizes (4 jobs work, 6 are empty).
+- **chokepoint_opacity**: the grid of 29-b on the frames of 24-a, three recognizers, 10 jobs.
+- best = the better of the plain attacker (840-person gallery) and the linear head, frozen ArcFace.
+- **Primary 1** (per size, mean over the five settings of best after minus best before restoration): >= +0.05 -> "restoring the face strengthens the attacker"; <= +0.01 -> "restoration by this network adds little"; otherwise no claim.
+- **Primary 2** (29 px, pixelate_r6_p8, identified if the fine-tuned ArcFace of 29-c or the fine-tuned FaceNet succeeds): a <= 0.12 -> "holds against either"; a > 0.20 -> "defeated"; otherwise no claim.
+- **Primary 3** (per size, video frames, 90 % mask as released, ArcFace best): a > 0.20 -> "the 90 % mask does not hide people on this video either"; U >= 0.50 and a <= 0.12 -> "useful under the cap on video"; otherwise no claim.
+- Reported whatever they show: every setting, size, opacity, view and recognizer.
+- Expected beforehand (written now so it cannot be fitted later): (1) small, L1 restorers average identity away, so between -0.05 and +0.05; (2) FaceNet was the weaker attacker, so the union should land near 0.09 to 0.11; (3) as on photos at native size, open at 29 px because the frames are dark and grey.

@@ -124,6 +124,18 @@ case $M in
                     ls -la models/ ; sha256sum $Y 2>/dev/null || echo "YOLOX model not available: HOG only"
                     case "$M" in person_pad0) PA="--pad 0";; person_padrel) PA="--pad rel0.15";; person_pad0_min20) PA="--pad 0 --min-anon-face 20";; esac
                     python scripts/eval_person_utility.py --runs results/2026-12-16-a results/2026-12-18-a --part $R --parts 10 --breakdown $PA --out $O/$TAG.json ;;
+  restorer)         # free (2026-12-29-d): a U-Net trained on untested people restores the face, then ArcFace; repeat r = setting r
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_restorer.py --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --out $O/$TAG.json ;;
+  finetuned_facenet_coarse) # free (2026-12-29-d): finetuned_attacker (FaceNet) on settings of 29-c; repeats 2+ write an empty result
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_finetuned_attacker.py --settings pixelate_r6_p8 pixelate_r6_p15 --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part $R --out $O/$TAG.json ;;
+  chokepoint_opacity) # free (2026-12-29-d): the semi-transparent masks of 29-b on surveillance video, three recognizers
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                    for f in P1E Still; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 5 --retry-delay 20 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                    python scripts/eval_chokepoint.py --faces /tmp/cp/P1E.tar.xz --stills /tmp/cp/Still.tar.xz --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S \
+                      --opacity --part $R --parts 5 --out $O/$TAG.json ;;
   finetuned_coarse) # free (2026-12-29-c): finetuned_arcface on settings just under the cap; repeat r = setting r
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
