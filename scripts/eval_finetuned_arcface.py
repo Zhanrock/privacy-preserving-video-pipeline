@@ -241,13 +241,15 @@ def main() -> None:
     folds = np.random.default_rng(0).permutation(len(people)) % 2          # as eval_scaled.py
     print(f"{n} people, {len(people)} with a face found in both photos, {time.time() - t0:.0f}s", flush=True)
 
-    spec = parse_key(args.settings[args.part])
+    key, _, opt = args.settings[args.part].partition("@")      # "@box": as in eval_restorer.py (run 2026-12-30-b)
+    assert opt in ("", "box")
+    spec, on_box = parse_key(key), opt == "box"
     crops, found = [], np.zeros(len(faces.items), bool)
     for i, (_, frame, box, _) in enumerate(faces.items):
         a = faces.anonymize(frame, box, spec)
         d = faces._detect(a)
         found[i] = d is not None and _iou(d[0], box) >= 0.5
-        crops.append(faces._align(a, d[1]) if d is not None else faces._crop(a, box))
+        crops.append(faces._align(a, d[1]) if d is not None else faces._align(a, xa.box_landmarks(box)) if on_box else faces._crop(a, box))
     clear_crops = faces.clear_crops
     print(f"{spec.key}: anonymized, utility {found[order].mean():.3f} [{time.time() - t0:.0f}s]", flush=True)
 
@@ -300,7 +302,7 @@ def main() -> None:
            "folds": folds.tolist(), "cut_add": args.cut_add, "trainable_share": share, "denormals_zeroed": n_zeroed,
            "onnx_max_diff": diff, "train": train_info,
            "utility": float(found[order].mean()), "found": [pack(found[order[0]]), pack(found[order[1]])],
-           "frozen_arcface": base,
+           "on_box": on_box, "frozen_arcface": base,
            "finetuned": {k: {"acc": float(v.mean()), "hits": [pack(v[0]), pack(v[1])]} for k, v in out.items()},
            "complete": all(t["epochs_run"] == t["epochs_planned"] for t in train_info),
            "minutes": (time.time() - t0) / 60}

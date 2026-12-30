@@ -21,18 +21,21 @@ for _p in (str(REPO_ROOT / "src"), str(Path(__file__).resolve().parent)):
 W = 128
 
 
-def average(faces):
-    """faces: [(image, box, landmarks)] -> BGR picture W px wide in the mean aspect ratio."""
+def average(faces, margin=0.0):
+    """faces: [(image, box, landmarks)] -> (BGR picture, relative landmarks). The box is W px wide in the mean aspect ratio; the picture
+    reaches `margin` of the face width beyond it on every side."""
+    m = int(round(margin * W))
     H = int(round(W * np.mean([b[3] / b[2] for _, b, _ in faces])))
     rel = np.mean([(lm - np.array(b[:2])) / np.array(b[2:]) for _, b, lm in faces], 0)
-    dst, acc = (rel * [W, H]).astype(np.float32), np.zeros((H, W, 3))
+    dst, acc = (rel * [W, H] + m).astype(np.float32), np.zeros((H + 2 * m, W + 2 * m, 3))
     for im, _, lm in faces:
         M, _ = cv2.estimateAffinePartial2D(np.asarray(lm, np.float32), dst, method=cv2.LMEDS)
-        acc += cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
-    return np.round(acc / len(faces)).astype(np.uint8)
+        acc += cv2.warpAffine(im, M, (W + 2 * m, H + 2 * m), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+    return np.round(acc / len(faces)).astype(np.uint8), rel
 
 
 def main():
+    import extra_anonymizers as xa
     from eval_trained_attacker import build_train_gallery
     from privacy_pipeline.attacks.reid_eval import ReIDEvaluator
 
@@ -55,8 +58,10 @@ def main():
         d = T._detect(im)
         if d is not None:
             faces.append((im, d[0], d[1]))
-    out = average(faces)
+    out, rel = average(faces)
     cv2.imwrite(str(args.out), out)
+    cv2.imwrite(str(args.out).replace(".png", "_wide.png"), average(faces, xa.MARGIN)[0])
+    np.save(str(args.out).replace(".png", "_landmarks.npy"), rel)
     print(f"average of {len(faces)} faces, {out.shape[1]} x {out.shape[0]} px -> {args.out}")
 
 

@@ -26,6 +26,8 @@ their published sources, not by anything we measured:
 * average face (run 2026-12-30-a): an opaque black mask over the padded region with one fixed picture drawn into the face
   box, the average of several thousand aligned LFW faces (scripts/make_average_face.py). The limiting case of k-Same (Newton
   et al., 2005) with k = everybody: no pixel of the region depends on the person; only the box does, as for a solid mask.
+* average head (run 2026-12-30-b, keys avghead_q25, blackbox_q25): the same average cut wider, so that the region is the face box
+  grown on every side by q % of the face width and has no black rim; blackbox is a black mask over the same region.
 """
 
 from __future__ import annotations
@@ -54,6 +56,8 @@ class ExtraSpec:
 
     @property
     def key(self) -> str:
+        if self.method in ("avghead", "blackbox"):
+            return f"{self.method}_q{self.strength:g}"
         if self.method == "avgface":
             return f"avgface_p{self.padding}"
         if self.method == "opacity":
@@ -181,7 +185,45 @@ def average_face_mask(frame, box, spec: ExtraSpec, path=None):
     return out
 
 
+MARGIN = 0.6                                        # of the face width: how far the wide average reaches beyond the box
+
+
+def region_mask(frame, box, spec: ExtraSpec, path=None):
+    """avghead / blackbox: the box grown by strength % of its width on every side."""
+    out, (x, y, w, h) = frame.copy(), (int(v) for v in box)
+    m = int(round(w * spec.strength / 100))
+    H, W = frame.shape[:2]
+    a, b, c, d = max(0, x - m), max(0, y - m), min(W, x + w + m), min(H, y + h + m)
+    if c <= a or d <= b:
+        return out
+    if spec.method == "blackbox":
+        out[b:d, a:c] = 0
+        return out
+    if spec.strength > 100 * MARGIN:
+        raise ValueError("the average does not reach that far")
+    wide = _average_face((path or AVERAGE_FACE).replace(".png", "_wide.png"))
+    if np.array_equal(frame[..., 0], frame[..., 1]) and np.array_equal(frame[..., 1], frame[..., 2]):
+        wide = cv2.cvtColor(cv2.cvtColor(wide, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    M = int(round(MARGIN * w))
+    wide = cv2.resize(wide, (w + 2 * M, h + 2 * M), interpolation=cv2.INTER_AREA if w + 2 * M < wide.shape[1] else cv2.INTER_LINEAR)
+    out[b:d, a:c] = wide[b - y + M:d - y + M, a - x + M:c - x + M]
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _rel_landmarks(path):
+    return np.load(path)
+
+
+def box_landmarks(box, path=None):
+    """Where the five landmarks lie in an average face box: what an attacker who sees only the box can align on."""
+    rel = _rel_landmarks((path or AVERAGE_FACE).replace(".png", "_landmarks.npy"))
+    return (np.array(box[:2]) + rel * np.array(box[2:])).astype(np.float32)
+
+
 def anonymize(frame, box, spec: ExtraSpec):
+    if spec.method in ("avghead", "blackbox"):
+        return region_mask(frame, box, spec)
     if spec.method == "avgface":
         return average_face_mask(frame, box, spec)
     if spec.method == "opacity":

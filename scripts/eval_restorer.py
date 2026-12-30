@@ -18,6 +18,8 @@ test crops for which the detector found no face and the crop was cut with the cl
 Run 2026-12-30-a: "@h23" passes every anonymized frame, training and test, through H.264 at that constant rate factor, as the last
 frame of a 12-frame clip that pans by one pixel per frame (h264 below). "@fant" replaces the U-Net by our own reimplementation of the
 published Fantomas autoencoder (Todt et al., PoPETs 2024, Section 5 and Appendix B), see make_fantomas and train_fantomas.
+Run 2026-12-30-b: "@box" gives the attacker a better crop where the detector finds no face: aligned as usual, on the landmarks of an
+average face in that box, instead of the box itself resized to a square. The aligned crop shows a rim around the box.
 One setting per job: repeat r scores --settings[r] (default SETTINGS; run 2026-12-29-e gives its own list). Hits are stored per person as in eval_scaled.py.
 """
 
@@ -204,9 +206,9 @@ def parse_job(name):
     import extra_anonymizers as xa
 
     key, *opts = name.split("@")
-    o = {"jpeg": 0, "seed": 0, "fold": False, "h264": 0, "fant": False}
+    o = {"jpeg": 0, "seed": 0, "fold": False, "h264": 0, "fant": False, "box": False}
     for x in opts:
-        if x in ("fold", "fant"):
+        if x in ("fold", "fant", "box"):
             o[x] = True
         elif x[0] in "jsh" and x[1:].isdigit():
             o[{"j": "jpeg", "s": "seed", "h": "h264"}[x[0]]] = int(x[1:])
@@ -250,7 +252,7 @@ def h264(im, crf, n=12):
     return np.ascontiguousarray(out[-1][:H, :W])
 
 
-def pair(tools, full, scale, spec, iou, jpeg=0, crf=0):
+def pair(tools, full, scale, spec, iou, jpeg=0, crf=0, on_box=False):
     """(anonymized crop, clear full-resolution crop under the same transform, clear aligned gallery crop, found) or None."""
     from privacy_pipeline.attacks.reid_eval import ARCFACE_TEMPLATE
 
@@ -265,6 +267,12 @@ def pair(tools, full, scale, spec, iou, jpeg=0, crf=0):
         crop = tools._align(a, da[1])
         M, _ = cv2.estimateAffinePartial2D(da[1] / scale, ARCFACE_TEMPLATE, method=cv2.LMEDS)
         target = cv2.warpAffine(full, M, (SIZE, SIZE), flags=cv2.INTER_AREA, borderValue=0.0)
+    elif on_box:
+        from extra_anonymizers import box_landmarks
+
+        lm = box_landmarks(box)
+        M, _ = cv2.estimateAffinePartial2D(lm / scale, ARCFACE_TEMPLATE, method=cv2.LMEDS)
+        crop, target = tools._align(a, lm), cv2.warpAffine(full, M, (SIZE, SIZE), flags=cv2.INTER_AREA, borderValue=0.0)
     else:
         crop = tools._crop(a, box)
         target = tools._crop(full, tuple(int(round(v / scale)) for v in box))
@@ -306,7 +314,7 @@ def main() -> None:
 
     def load(folder):
         for p in sorted(folder.iterdir()):
-            yield p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou, opt["jpeg"], opt["h264"]) for f in sorted(p.glob("*.jpg"))]
+            yield p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou, opt["jpeg"], opt["h264"], opt["box"]) for f in sorted(p.glob("*.jpg"))]
 
     P = [v[0] for _, v in load(root / "train") if v[0]]
     X, Y, XC = np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), [p[2] for p in P]

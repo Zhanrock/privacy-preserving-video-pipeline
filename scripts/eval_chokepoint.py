@@ -155,6 +155,7 @@ def main() -> None:
                     help="score eval_scaled.strength_grid() instead of the settings of --runs (2026-12-24-a)")
     ap.add_argument("--opacity", action="store_true", help="score extra_anonymizers.opacity_grid() (2026-12-29-d)")
     ap.add_argument("--restore", nargs="+", default=None, help="setting keys: also score a restoring attacker (eval_restorer.py) trained on grey, probe-sized photos of the one-photo LFW people (2026-12-29-f)")
+    ap.add_argument("--box-align", action="store_true", help="where no face is found, align on the landmarks of an average face in the box (2026-12-30-b)")
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--recognizers", nargs="+", default=list(rec.NAMES))
@@ -254,7 +255,7 @@ def main() -> None:
     def anon_crop(frame, box, spec):
         a = T.anonymize(frame, box, spec)
         d = T._detect(a)
-        return (T._align(a, d[1]) if d is not None else T._crop(a, box)), d is not None and _iou(d[0], box) >= 0.5, d is None
+        return (T._align(a, d[1]) if d is not None else T._align(a, xa.box_landmarks(box)) if args.box_align else T._crop(a, box)), d is not None and _iou(d[0], box) >= 0.5, d is None
 
     if args.grid:
         from eval_scaled import strength_grid
@@ -273,7 +274,7 @@ def main() -> None:
            "n_settings_total": len(todo), "n_people": len(people), "n_without_still": len(no_still), "n_probes": len(items),
            "n_tracks": int(track.max() + 1), "n_lost": lost, "n_distractors": n, "native_face_px": native_px,
            "median_face_px": px, "head": HEAD, "missing_recognizers": missing, "probe_person": who.tolist(),
-           "probe_track": track.tolist(), "extra": args.extra, "extra_seed": args.extra_seed, "grid": args.grid, "complete": False, "results": []}
+           "probe_track": track.tolist(), "extra": args.extra, "extra_seed": args.extra_seed, "grid": args.grid, "box_align": args.box_align, "complete": False, "results": []}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     mine = todo[args.part::args.parts]
     if mine and mine[0][0].method != "clear":
@@ -298,7 +299,7 @@ def main() -> None:
             for f in sorted(singles.glob("*/*.jpg")):
                 full = grey(cv2.imread(str(f)))
                 d = T._detect(full)
-                v = d and er.pair(T, full, px / d[0][2], spec, _iou)
+                v = d and er.pair(T, full, px / d[0][2], spec, _iou, on_box=args.box_align)
                 if v:
                     P.append(v[:2])
             net, info = er.train(np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), log=lambda s: print(s, flush=True),

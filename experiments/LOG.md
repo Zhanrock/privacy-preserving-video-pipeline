@@ -787,3 +787,23 @@ Pre-registered before the run (analysis code `scripts/analyze_30a.py`; unit test
 - **ChokePoint:** 70 % blur and 7 blocks repeated to store the fallback share, which 29-f did not.
 - **Primaries 1 to 6** exactly as in the header of `scripts/analyze_30a.py`, fixed with this entry.
 - Expected beforehand (written now so it cannot be fitted later): (1) useful at both sizes, attackers near the solid mask's 1 %, since only the box carries information; (2) the same on video; (3) open; (4) all over the cap; (5) the published design is weaker on these 4,069 photos; (6) a gain at 96 px, open at 29 px.
+
+## 2026-12-30 — results of 2026-12-30-a (`scripts/analyze_30a.py`)
+- All 46 jobs complete.
+- **Registered primary 1, both sizes: the average-face mask (padding 8) is "useful under the cap".** U 0.994 at both sizes (RetinaFace and Haar 0.98 or more). Strongest attacker 0.092 (96 px, fine-tuned ArcFace) and 0.006 (29 px). With padding 0 the linear head already reaches 0.139 / 0.066: what identifies people is the rim around the box, not the drawn face.
+- **Registered primary 2, both sizes: "useful under the cap" on video.** U 1.000 / 0.938, frames at most 0.009 / 0.013.
+- **Registered primary 3: no claim.** Average face 0.643 against solid 0.619 of the person boxes at padding 8 (+0.024). At padding 0: 0.903 against 0.742.
+- **Registered primary 4, both sizes: "the settings nearest the cap are over it".** Lowest after restoration 0.262 (2 settings, 96 px) and 0.174 (6 settings, 29 px); 8 blocks at 29 px go from 0.12 to 0.46.
+- **Registered primary 5: "ours is stronger"**, by 0.261. The Fantomas-style network, trained on the same 4,069 photos, does worse than no restoration on the 70 % blur. This says how it does with little data, not what the published system reaches with its own.
+- **Registered primary 6, both sizes: "restoring still strengthens the attacker after H.264"** (CRF 23): +0.123 / +0.109. The 70 % blur at 29 px gains almost nothing (0.166 -> 0.175).
+- Fallback shares on video: 70 % blur 0.958 / 0.963, 7 blocks 1.000 / 0.993.
+- **Consequence for earlier runs:** where no face is found, our attackers cut the crop with the box alone, so under a solid mask they see only black. The average-face mask shows that an aligned crop also contains a rim that carries identity. The solid-mask rates so far (about 0.01) come from an attacker who does not look at the rim. Tested next.
+- No API cost.
+
+## 2026-12-30-b — free: the average-head mask, and an attacker who aligns on the box when no face is found
+Pre-registered before the run (analysis code `scripts/analyze_30b.py`; unit tests `tests/unit/test_average_face.py`). No LLM jobs. Method `r30b`.
+- Why: see the consequence above. A drawn face with a margin relative to the face size should hide the rim; the solid mask, deface, DP-Pix and the coarse pixelations have to face an attacker who aligns on the box.
+- **avghead_qN:** the average picture cut wider, region = box grown by N % of the face width on every side; **blackbox_qN:** the same region black.
+- **`@box`:** where the detector finds no face in the anonymized frame, the crop is aligned on the landmarks of an average face in the known box.
+- **Primaries 1 to 6** exactly as in the header of `scripts/analyze_30b.py`, fixed with this entry. For primary 1 the result of the narrower mask of 30-a is known.
+- Expected beforehand (written now so it cannot be fitted later): (1) useful, strongest attacker below 0.05 at 96 px; (2) open, between 0.02 and 0.10; (3) open; (4) useful; (5) the drawn head gives boxes back; (6) the attacker was too weak.

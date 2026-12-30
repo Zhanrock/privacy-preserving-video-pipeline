@@ -61,7 +61,7 @@ def test_verdict_29e():
 def test_job_options_and_29f_verdicts():
     import analyze_29f as f
     s, o = r.parse_job("pixelate_r7_p8@j75@s2")
-    assert s.key == "pixelate_r7_p8" and o == {"jpeg": 75, "seed": 2, "fold": False, "h264": 0, "fant": False}
+    assert s.key == "pixelate_r7_p8" and o == {"jpeg": 75, "seed": 2, "fold": False, "h264": 0, "fant": False, "box": False}
     assert r.parse_job("deface")[0].key.startswith("deface") and r.parse_job("gaussian_r70_p15@fold")[1]["fold"]
     assert f.lift(0.05, "a", "b") == "a" and f.lift(0.0, "a", "b") == "b" and f.lift(0.03, "a", "b") == "no claim"
     assert "makes a" in f.rescued([(0.6, 0.09), (0.7, 0.4)]) and "does not" in f.rescued([(0.6, 0.13), (0.3, 0.02)]) and f.rescued([(0.6, 0.11)]) == "no claim"

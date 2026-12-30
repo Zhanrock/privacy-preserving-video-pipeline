@@ -155,6 +155,35 @@ case $M in
                       python scripts/eval_person_utility.py --keys avgface_p0 avgface_p8 avgface_p15 solid_p0 solid_p8 solid_p15 gaussian_r70_p0 gaussian_r70_p8 gaussian_r70_p15 \
                         --part 0 --parts 1 --breakdown --out $O/$TAG.json
                     else echo '{"method": "person_utility", "results": []}' > $O/$TAG.json; fi ;;
+  r30b)             # free (2026-12-30-b): the average-head mask, and an attacker who aligns on the box; see scripts/analyze_30b.py
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    L=/tmp/dl/lfw-funneled.tgz
+                    python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
+                    if (( R <= 11 )); then
+                      python scripts/eval_restorer.py --settings avghead_q10 avghead_q25 avghead_q40 solid@box solid_p8@box deface@box dppix@box pixelate_r7_p8@box \
+                        pixelate_r6_p8@box pixelate_r4_p0@box gaussian_r70_p15@box blackbox_q25@box --lfw $L --reid-scale $S --part $R --out $O/$TAG.json
+                    elif (( R <= 16 )); then
+                      python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
+                      python -c "import onnx2torch" 2>/dev/null || pip install -q --no-deps "onnx2torch==1.5.15"
+                      python scripts/eval_finetuned_arcface.py --settings avghead_q10 avghead_q25 avghead_q40 solid@box blackbox_q25@box --lfw $L --reid-scale $S --part $((R - 12)) --out $O/$TAG.json
+                    elif (( R == 17 )); then
+                      python scripts/eval_scaled.py --keys clear avghead_q10 avghead_q25 avghead_q40 --lfw $L --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json
+                    elif (( R <= 19 )); then
+                      mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                      for f in P1E Still; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 5 --retry-delay 20 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                      python scripts/eval_chokepoint.py --faces /tmp/cp/P1E.tar.xz --stills /tmp/cp/Still.tar.xz --lfw $L --reid-scale $S \
+                        --recognizers arcface --box-align --restore avghead_q25 gaussian_r70_p15 solid pixelate_r7_p8 --part $((R - 18)) --parts 2 --out $O/$TAG.json
+                    elif [[ "$S" == "1" || "$S" == "1.0" ]]; then
+                      Y=models/object_detection_yolox_2022nov.onnx; mkdir -p models
+                      if [ ! -s $Y ]; then
+                        for u in https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx \
+                                 https://huggingface.co/opencv/object_detection_yolox/resolve/main/object_detection_yolox_2022nov.onnx; do
+                          curl -fL --retry 3 --retry-delay 10 -o $Y "$u" && [ $(stat -c %s $Y) -gt 1000000 ] && break; rm -f $Y
+                        done
+                      fi
+                      python scripts/eval_person_utility.py --keys avghead_q10 avghead_q25 avghead_q40 blackbox_q10 blackbox_q25 blackbox_q40 \
+                        --part 0 --parts 1 --breakdown --out $O/$TAG.json
+                    else echo '{"method": "person_utility", "results": []}' > $O/$TAG.json; fi ;;
   restorer_opts)    # free (2026-12-29-f): the restoring attacker after compression, with other seeds, with the linear head's own people, on published defaults
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_restorer.py --settings gaussian_r70_p15@j75 pixelate_r7_p8@j75 pixelate_r6_p8@j75 gaussian_r70_p15@j50 pixelate_r7_p8@j50 pixelate_r6_p8@j50 \
