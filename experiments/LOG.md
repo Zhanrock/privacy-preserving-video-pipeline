@@ -939,3 +939,9 @@ All jobs complete (20 files, one of them empty by design); 12 sequences, 299 pas
 - The person tracker counts too many on clear video already (419 tracks for 299 passages).
 - Expectations: (1) as expected; (2) as expected; (3) as expected; (4) wrong.
 - No API cost.
+
+## 2026-12-30 — addition to the results of 2026-12-30-i, and tracks of 2026-12-30-c (mock review 2026-12-30g)
+- The header of `analyze_30i.py` promised the one-track shares; the entry above left them out. Clear / average head / 70 % blur / black (80 px; 29 px): YuNet 0.997 / 0.993 / 0.977 / 0.000; 0.997 / 0.997 / 0.997 / 0.000. RetinaFace 0.997 / 0.997 / 0.993 / 0.080; 0.997 / 0.997 / 0.987 / 0.050. Persons 0.987 / 0.987 / 0.926 / 0.622; 0.987 / 0.983 / 0.933 / 0.619.
+- Also promised, rate factor 33, 29 px, fine-tuned (aligned) or restoring: 0.142 (70 % blur), 0.144 (6 blocks).
+- Wide view per track (30-c, 30-e): average head 0.267 / 0.223, black mask 0.293 / 0.238.
+- The scene holds 0.47 annotated people per used frame (6,668 in 14,241), so tracking among several people is not tested.
