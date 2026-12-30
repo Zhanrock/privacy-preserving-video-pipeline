@@ -929,3 +929,13 @@ Pre-registered before the run (analysis code `scripts/analyze_30i.py`; the new s
 - `eval_tracking.py`: face tracks (YuNet, RetinaFace) and person tracks (YOLOX-S) on the 12 full-frame sequences of ChokePoint P1E, every second frame, at 80 and 29 px, for clear faces, the average head, the black mask, two blurs and two pixelations. Tracker settings were fixed on made-up boxes and not on the data.
 - **Primaries 1 to 4** exactly as in the header of `scripts/analyze_30i.py`, fixed with this entry. Known beforehand: 9.3 % (primary 1, older crop); 7.4, 5.8 % at 96 px (older crop) and 12.1 / 12.4 % for 5 blocks with 15 px padding, aligned (primary 2); detection rates on single frames (primary 3); person boxes 62 % on WIDER FACE under the black mask (primary 4).
 - Expected beforehand (written now so it cannot be fitted later): (1) no claim, just above the cap; (2) over the cap at 96 px, open at 29 px; (3) keeps working for both detectors at 80 px; (4) holds at 80 px, because these people are seen nearly whole.
+
+## 2026-12-30 — results of 2026-12-30-i
+All jobs complete (20 files, one of them empty by design); 12 sequences, 299 passages of 25 people.
+- **Registered primary 1: "no claim".** 70 % blur, rate factor 33, 29 px: 0.1006 for the ArcFace fine-tuned on aligned crops (0.0929 with the older crop). The "useful" verdict of 30-h (its primary 1) does not stand. 6 blocks: 0.0586 fine-tuned aligned, strongest still 0.1083 (restoring).
+- **Registered primary 2:** 5 blocks at 96 px "over the cap" with padding 0 (0.266) and 8 (0.155); at 29 px with padding 8 "no claim" (0.107, U 0.422). Four grid settings stay at or below 10 %, not seven.
+- **Registered primary 3: "face tracking keeps working" for both detectors at both sizes.** Average head, coverage 0.999 in all four cases (clear 0.996 to 1.000), count error 0.060 to 0.074 (clear 0.043 to 0.057). Black mask 0.000 / 0.032 (80 px, YuNet / RetinaFace) and 0.000 / 0.020 (29 px).
+- **Registered primary 4: fails at both sizes** ("counting people needs no face"). Black mask, person tracks: coverage 0.167 / 0.184 against 0.999 / 0.997. The count hardly moves (431 against 419 tracks at 80 px, 440 against 432 at 29 px; count error +0.060 / +0.073). Coverage asks that the box holds the point between the eyes, so a person box that ends below the masked head counts as a miss. Average head 0.969 / 0.950.
+- The person tracker counts too many on clear video already (419 tracks for 299 passages).
+- Expectations: (1) as expected; (2) as expected; (3) as expected; (4) wrong.
+- No API cost.
