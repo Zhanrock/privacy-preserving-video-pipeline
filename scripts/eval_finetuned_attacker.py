@@ -56,7 +56,7 @@ def parse_key(key: str):
         from extra_anonymizers import ExtraSpec
 
         return AnonSpec("solid", 0, "absolute", int(m[2])) if m[1] == "solid" else ExtraSpec("avgface", 0, padding=int(m[2]))
-    m = re.fullmatch(r"(avghead|blackbox)_q(\d+)", key)
+    m = re.fullmatch(r"(avghead|blackbox|bgonly)_q(\d+)", key)
     if m:
         from extra_anonymizers import ExtraSpec
 

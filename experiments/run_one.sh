@@ -184,6 +184,24 @@ case $M in
                       python scripts/eval_person_utility.py --keys avghead_q10 avghead_q25 avghead_q40 blackbox_q10 blackbox_q25 blackbox_q40 \
                         --part 0 --parts 1 --breakdown --out $O/$TAG.json
                     else echo '{"method": "person_utility", "results": []}' > $O/$TAG.json; fi ;;
+  r30c)             # free (2026-12-30-c, mock review 2026-12-30c): attackers who look around the mask, and ChokePoint's full frames; see scripts/analyze_30c.py
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    L=/tmp/dl/lfw-funneled.tgz
+                    python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
+                    if (( R == 0 )); then
+                      python -c "import base64,json,sys;json.dump({'png':base64.b64encode(open('/tmp/average_face_wide.png','rb').read()).decode()},open(sys.argv[1],'w'))" $O/average_head_x$S.json
+                      python scripts/eval_context.py --keys clear avghead_q25 blackbox_q25 avghead_q40 solid gaussian_r70_p15 blackbox_q60 bgonly_q60 --lfw $L --reid-scale $S --out $O/$TAG.json
+                    elif (( R <= 3 )); then
+                      mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                      for f in P1E Still groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                      ls -la /tmp/cp
+                      case $R in 1) K="clear avghead_q25 solid"; Q="avghead_q25 solid";; 2) K="gaussian_r70_p15 pixelate_r7_p8"; Q=$K;; 3) K="gaussian_r50_p8 blackbox_q25"; Q=$K;; esac
+                      python scripts/eval_fullframe.py --data /tmp/cp --lfw $L --reid-scale $S --keys $K --restore $Q --out $O/$TAG.json
+                    elif [[ "$S" == "1" || "$S" == "1.0" ]]; then
+                      python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
+                      python -c "import onnx2torch" 2>/dev/null || pip install -q --no-deps "onnx2torch==1.5.15"
+                      python scripts/eval_finetuned_arcface.py --settings avghead_q25@v2 avghead_q25@v3 bgonly_q60@v3 --lfw $L --reid-scale $S --part $((R - 4)) --out $O/$TAG.json
+                    else echo '{"method": "finetuned_arcface", "results": []}' > $O/$TAG.json; fi ;;
   restorer_opts)    # free (2026-12-29-f): the restoring attacker after compression, with other seeds, with the linear head's own people, on published defaults
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_restorer.py --settings gaussian_r70_p15@j75 pixelate_r7_p8@j75 pixelate_r6_p8@j75 gaussian_r70_p15@j50 pixelate_r7_p8@j50 pixelate_r6_p8@j50 \

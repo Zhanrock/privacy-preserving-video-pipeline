@@ -242,7 +242,8 @@ def main() -> None:
     print(f"{n} people, {len(people)} with a face found in both photos, {time.time() - t0:.0f}s", flush=True)
 
     key, _, opt = args.settings[args.part].partition("@")      # "@box": as in eval_restorer.py (run 2026-12-30-b)
-    assert opt in ("", "box")
+    assert opt in ("", "box", "v2", "v3")      # "@v2": a square of 2 x the face width around the box instead of the aligned crop (run 2026-12-30-c)
+    assert opt[:1] != "v" or args.reid_scale == 1.0             # the clear view is cut from the same frame
     spec, on_box = parse_key(key), opt == "box"
     crops, found = [], np.zeros(len(faces.items), bool)
     for i, (_, frame, box, _) in enumerate(faces.items):
@@ -251,6 +252,9 @@ def main() -> None:
         found[i] = d is not None and _iou(d[0], box) >= 0.5
         crops.append(faces._align(a, d[1]) if d is not None else faces._align(a, xa.box_landmarks(box)) if on_box else faces._crop(a, box))
     clear_crops = faces.clear_crops
+    if opt[:1] == "v":
+        crops = [xa.view(faces.anonymize(f, b, spec), b, float(opt[1:]), 112) for _, f, b, _ in faces.items]
+        clear_crops = [xa.view(f, b, float(opt[1:]), 112) for _, f, b, _ in faces.items]
     print(f"{spec.key}: anonymized, utility {found[order].mean():.3f} [{time.time() - t0:.0f}s]", flush=True)
 
     ref = onnx_embed(DEFAULT_ARCFACE, clear_crops[:16])                    # all onnxruntime work ends here
@@ -302,7 +306,7 @@ def main() -> None:
            "folds": folds.tolist(), "cut_add": args.cut_add, "trainable_share": share, "denormals_zeroed": n_zeroed,
            "onnx_max_diff": diff, "train": train_info,
            "utility": float(found[order].mean()), "found": [pack(found[order[0]]), pack(found[order[1]])],
-           "on_box": on_box, "frozen_arcface": base,
+           "on_box": on_box, "view": opt if opt[:1] == "v" else "", "frozen_arcface": base,
            "finetuned": {k: {"acc": float(v.mean()), "hits": [pack(v[0]), pack(v[1])]} for k, v in out.items()},
            "complete": all(t["epochs_run"] == t["epochs_planned"] for t in train_info),
            "minutes": (time.time() - t0) / 60}

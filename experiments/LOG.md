@@ -819,3 +819,11 @@ Pre-registered before the run (analysis code `scripts/analyze_30b.py`; unit test
 - Video, aligned on the box, restored: 70 % blur 0.376 / 0.244 of frames (tracks 0.512 / 0.326), 7 blocks 0.063 / 0.119.
 - Expected (3) at 96 px was open; the rest came out as expected.
 - No API cost.
+
+## 2026-12-30-c — free: attackers who look around the mask, and ChokePoint's full frames (mock review 2026-12-30c)
+Pre-registered before the run (analysis code `scripts/analyze_30c.py`; unit tests `tests/unit/test_fullframe.py`; both new scripts run end to end on synthetic data). No LLM jobs. Method `r30c`.
+- Why: the average-head mask with a 25 % margin covers nearly the whole aligned crop our recognizers see, so 30-b's 0.005 follows largely from the construction. ChokePoint's 96 x 96 crops are smaller than the masked region of the median face, so 30-b's video result for that mask says nothing about it.
+- **eval_context:** the same LFW photos seen in squares of 2 and 3 face widths and whole, by ArcFace and by an ImageNet ResNet-50, plain, matched (gallery photo masked alike) and with the linear head; controls with the hair removed (blackbox_q60) and with the column of head and body removed (bgonly_q60). Share of real pixels per view. ArcFace fine-tuned on the views of 2 and 3 widths at 96 px.
+- **eval_fullframe:** the frames of 24-a cut from the full colour frames of all sequences whose archives download, 400 px windows. A probe counts if YuNet's face contains the annotated eyes.
+- **Primaries 1 to 5** exactly as in the header of `scripts/analyze_30c.py`, fixed with this entry.
+- Expected beforehand (written now so it cannot be fitted later): (1) above the cap, because LFW often has two photos of a person from one event; (2) yes; (3) yes; (4) useful, since the still and the video share no clothes or background with the gallery; (5) open.

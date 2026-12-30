@@ -56,7 +56,7 @@ class ExtraSpec:
 
     @property
     def key(self) -> str:
-        if self.method in ("avghead", "blackbox"):
+        if self.method in ("avghead", "blackbox", "bgonly"):
             return f"{self.method}_q{self.strength:g}"
         if self.method == "avgface":
             return f"avgface_p{self.padding}"
@@ -199,6 +199,9 @@ def region_mask(frame, box, spec: ExtraSpec, path=None):
     if spec.method == "blackbox":
         out[b:d, a:c] = 0
         return out
+    if spec.method == "bgonly":                      # control (run 2026-12-30-c): the whole column of the head and the body is black
+        out[b:, a:c] = 0
+        return out
     if spec.strength > 100 * MARGIN:
         raise ValueError("the average does not reach that far")
     wide = _average_face((path or AVERAGE_FACE).replace(".png", "_wide.png"))
@@ -221,8 +224,23 @@ def box_landmarks(box, path=None):
     return (np.array(box[:2]) + rel * np.array(box[2:])).astype(np.float32)
 
 
+def view(im, box, k, size):
+    """A square of k face widths centred on the box, black outside the image, resized to size x size; k = 0: the whole image."""
+    if k:
+        x, y, w, h = box
+        r = k * w / 2
+        x1, y1 = int(round(x + w / 2 - r)), int(round(y + h / 2 - r))
+        n = max(int(round(2 * r)), 2)
+        out = np.zeros((n, n, 3), im.dtype)
+        a, b, c, d = max(0, x1), max(0, y1), min(im.shape[1], x1 + n), min(im.shape[0], y1 + n)
+        if c > a and d > b:
+            out[b - y1:d - y1, a - x1:c - x1] = im[b:d, a:c]
+        im = out
+    return cv2.resize(im, (size, size), interpolation=cv2.INTER_AREA if im.shape[1] > size else cv2.INTER_LINEAR)
+
+
 def anonymize(frame, box, spec: ExtraSpec):
-    if spec.method in ("avghead", "blackbox"):
+    if spec.method in ("avghead", "blackbox", "bgonly"):
         return region_mask(frame, box, spec)
     if spec.method == "avgface":
         return average_face_mask(frame, box, spec)
