@@ -861,3 +861,10 @@ Pre-registered before the run (analysis code `scripts/analyze_30e.py`). No LLM j
 - Why: 30-d's primary 4 holds for the linear head. On photos every such setting falls to the restoring attacker.
 - Settings as listed in `experiments/run_one.sh`. **Primaries 1 and 2** exactly as in the header of `scripts/analyze_30e.py`, fixed with this entry.
 - Expected beforehand (written now so it cannot be fitted later): (1) open at native size, a survivor at 29 px, because restoration is trained on photos and gained less on video; (2) yes, since the wide view named about 0.2 under every mask.
+
+## 2026-12-30 — results of 2026-12-30-e (`scripts/analyze_30e.py`)
+- All 19 jobs complete.
+- **Registered primary 1.** Native size (80 px): "none does", lowest 0.167 of the frames (100 % blur, from 0.009 before restoration). 29 px: "a blur or pixelation setting stays useful under the cap on this video, as far as the face goes", 9 of the 10 tested, for example 110 % blur with U 0.910 at 0.061 (tracks 0.130) and 120 % blur with U 0.801 at 0.028.
+- **Registered primary 2 (29 px): "what surrounds the face names people above the cap under each of them"**, lowest 0.177.
+- The settings were chosen on the same 25 people. No fine-tuned attacker was run on video.
+- No API cost.
