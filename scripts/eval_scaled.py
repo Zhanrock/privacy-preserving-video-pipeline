@@ -124,6 +124,7 @@ def main() -> None:
     ap.add_argument("--grid", action="store_true", help="score strength_grid() instead of the settings of --runs")
     ap.add_argument("--extra", action="store_true", help="score extra_anonymizers.extra_grid() (DP-Pix, deface; run 2026-12-26-a)")
     ap.add_argument("--opacity", action="store_true", help="score extra_anonymizers.opacity_grid() (semi-transparent masks; run 2026-12-29-b)")
+    ap.add_argument("--detect-only", action="store_true", help="with --keys: no recognizers; the key \"grid\" stands for all of strength_grid() (run 2026-12-30-f)")
     ap.add_argument("--keys", nargs="+", default=[], help="score these setting keys and count re-detections by RetinaFace and Haar cascades too (run 2026-12-30-a)")
     ap.add_argument("--jpeg", action="store_true", help="with --opacity: score opacity_jpeg_grid() instead (run 2026-12-29-c)")
     ap.add_argument("--part", type=int, required=True)
@@ -181,6 +182,8 @@ def main() -> None:
         from privacy_pipeline.anonymizer.detectors import create_face_detector
 
         others = {d: create_face_detector(d, padding=0) for d in ("retinaface", "haar_cascade")}
+    if args.keys == ["grid"]:
+        args.keys = [s.key for s, _ in strength_grid() if s.method not in ("clear", "solid")]
     todo = [(parse_key(k), []) for k in args.keys] if args.keys else [(s, []) for s in (xa.extra_grid() if args.extra else xa.opacity_jpeg_grid() if args.jpeg else xa.opacity_grid())] if args.extra or args.opacity else strength_grid() if args.grid else (settings_at(args.runs, args.reid_scale, args.budgets, args.methods) if args.budgets else settings(args.runs, args.reid_scale))
     res = {"method": "scaled", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_people_found": n, "chance": 1 / len(people),
@@ -204,8 +207,8 @@ def main() -> None:
             for k, o in (others.items() if args.keys else ()):
                 seen.setdefault(k, []).append(any(_iou((q.x, q.y, q.w, q.h), box) >= 0.5 for q in o.detect(a)))
         r = {"spec": asdict(spec), "key": spec.key, "utility": float(found[order].mean()),
-             "found": [pack(found[order[0]]), pack(found[order[1]])], "searches": searches, "other_detectors": {k: float(np.array(v)[order].mean()) for k, v in seen.items()}, "recognizers": {}}
-        for name, e in emb.items():
+             "found": [pack(found[order[0]]), pack(found[order[1]])], "searches": searches, "other_detectors": {k: float(np.array(v)[order].mean()) for k, v in seen.items()}, "other_found": {k: [pack(np.array(v)[order[g]]) for g in (0, 1)] for k, v in seen.items()}, "recognizers": {}}
+        for name, e in (() if args.detect_only else emb.items()):
             r["recognizers"][name] = score(e(crops)[order], clear[name], people, folds)
         res["results"].append(r)
         res["complete"] = len(res["results"]) == len(mine)

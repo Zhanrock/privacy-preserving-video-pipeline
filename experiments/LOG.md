@@ -868,3 +868,17 @@ Pre-registered before the run (analysis code `scripts/analyze_30e.py`). No LLM j
 - **Registered primary 2 (29 px): "what surrounds the face names people above the cap under each of them"**, lowest 0.177.
 - The settings were chosen on the same 25 people. No fine-tuned attacker was run on video.
 - No API cost.
+
+## 2026-12-30 — correction to the results of 2026-12-30-a: two detectors were left out
+- `analyze_30a.py` printed the re-detection rates of RetinaFace and Haar cascades, which its header had promised to report "whatever they show". The entry above and the paper gave them for the average face, where all detectors agree, and not for the blur and the pixelation, where they do not. Mock review 2026-12-30d found this.
+- YuNet / RetinaFace / Haar. 70 % blur: 0.904 / 0.331 / 0.618 (96 px), 0.885 / 0.112 / 0.232 (29 px). 7 blocks: 0.005 / 0.000 / 0.618 and 0.803 / 0.000 / 0.413. Average face, 8 px: 0.994 / 0.998 / 0.999 and 0.994 / 0.997 / 0.984.
+- So "detectable" in every earlier entry means detectable by YuNet at threshold 0.45.
+
+## 2026-12-30-f — free: three detectors, the rest of the grid restored, the fine-tuned attacker on video (mock review 2026-12-30d)
+Pre-registered before the run (analysis code `scripts/analyze_30f.py`; new options run end to end on synthetic data). No LLM jobs. Method `r30f`.
+- **Detectors:** YuNet, RetinaFace (InsightFace det_10g) and Haar cascades on all 72 grid settings at both sizes and on the settings of the paper's video table. Hits are stored per photo.
+- **Restorer:** every grid setting that the linear head leaves at 10 % or less and that was not restored yet, 20 at 96 px and 17 at 29 px, aligned on the box. After this run no statement about the grid depends on which detector chose the settings.
+- **Fine-tuned ArcFace on video:** trained on all LFW people at 29 px, for the three survivors of 30-e named in the script.
+- **Galleries:** accuracy among the 25 portal people alone, and how often the first guess is any portal person.
+- **Primaries 1 to 4** exactly as in the header of `scripts/analyze_30f.py`, fixed with this entry. Known beforehand: the two settings above.
+- Expected beforehand (written now so it cannot be fitted later): (1) no useful setting at 96 px for YuNet and RetinaFace, open for Haar, none at 29 px; (2) yes; (3) open; (4) open.

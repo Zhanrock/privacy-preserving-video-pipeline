@@ -91,6 +91,50 @@ def window(im, c, size=WINDOW):
     return im[y:y + size, x:x + size], (c[0] - x, c[1] - y)
 
 
+def portal(zp, who, still_c, still_a, lfw_c, lfw_a):
+    """Linear head on all LFW people. "stills_only": accuracy when the gallery holds only the portal people; "is_portal": share of probes whose
+    first guess in the full gallery (portal people and all LFW people) is any portal person, right or wrong."""
+    from eval_scaled import HEAD
+    from eval_trained_attacker import fit
+
+    n, P = lfw_c.shape[1], len(still_c)
+    head = fit(*HEAD, np.concatenate(lfw_a), np.concatenate(lfw_c), np.tile(np.arange(n), 2))
+    s = head(zp, np.concatenate([still_c, lfw_c[0]]), np.concatenate([still_a, lfw_a[0]]))
+    return {"stills_only": float((s[:, :P].argmax(1) == who).mean()), "stills_only_plain": float(((zp @ still_c.T).argmax(1) == who).mean()),
+            "full_gallery": float((s.argmax(1) == who).mean()), "is_portal": float((s.argmax(1) < P).mean())}
+
+
+def finetuned(C, still, lfw, T, who, track, n, folds, left):
+    """ArcFace fine-tuned from its fourth stage up on the anonymized (probe-sized) and clear photos of all LFW people; no portal person is in
+    training. Gallery entry: normalized mean of the clear and the anonymized photo. Returns score()'s "raw" rows for that gallery."""
+    import torch
+    from eval_finetuned_arcface import ArcSplit, ftz_warmup, load_arcface_torch
+    from eval_finetuned_attacker import embed_top, finetune, stem_feats
+    from privacy_pipeline.attacks.reid_eval import DEFAULT_ARCFACE
+    from recognizers import pre_arcface
+
+    ftz_warmup(torch)
+    gm, _ = load_arcface_torch(DEFAULT_ARCFACE)
+    split = ArcSplit(gm)
+    f = lambda crops: stem_feats(split, crops, pre=pre_arcface)      # noqa: E731
+    clear_l, clear_s = [T._align(x[0], x[2]) for x in lfw], [T._align(x[0], x[2]) for x in still]
+    fa, fc = f([c[0] for c in C["l"]]), f(clear_l)
+    torch.set_flush_denormal(True)
+    info = finetune(split, np.concatenate([fa, fc]), np.tile(np.arange(n), 4), epochs=15, time_left=left * 0.9, log=lambda s: print(s, flush=True))
+    u = lambda x: x / (np.linalg.norm(x, axis=1, keepdims=True) + 1e-10)      # noqa: E731
+    emb = lambda z: u(embed_top(split, z[:, 0]))                       # noqa: E731
+    p, sa, sc, la, lc = emb(f([c[0] for c in C["p"]])), emb(f([c[0] for c in C["s"]])), emb(f(clear_s)), emb(fa), emb(fc)
+    G_s, G_l = u(sa + sc), u(la + lc)
+    out, M = {}, np.zeros((track.max() + 1, p.shape[1]))
+    np.add.at(M, track, p)
+    t_person = np.zeros(track.max() + 1, int)
+    t_person[track] = who
+    for name, X, w in (("frame", p, who), ("track", u(M), t_person)):
+        h = [(X @ np.concatenate([G_s, G_l[:n][folds == k]]).T).argmax(1) == w for k in (0, 1)]
+        out[name] = {"ft_both": {"acc": float(np.mean(h)), "hits": [pack(x) for x in h]}}
+    return out, info
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", type=Path, required=True, help="folder with P1E, Still, groundtruth and P1E_S*.tar.xz")
@@ -99,6 +143,8 @@ def main() -> None:
     ap.add_argument("--keys", nargs="+", default=[])
     ap.add_argument("--grid", action="store_true", help="the strength grid of 24-a, aligned ArcFace only (2026-12-30-d)")
     ap.add_argument("--runs", type=Path, nargs="+", default=[], help="the candidates of 20-b, aligned ArcFace only (2026-12-30-d)")
+    ap.add_argument("--detectors", action="store_true", help="also re-detection by RetinaFace and Haar, and the attacks in a gallery of the portal people alone (2026-12-30-f)")
+    ap.add_argument("--finetune-keys", nargs="*", default=[], help="settings that also face ArcFace fine-tuned on all LFW people at the probes' size, as eval_finetuned_arcface.py (2026-12-30-f)")
     ap.add_argument("--part", type=int, default=0)
     ap.add_argument("--parts", type=int, default=1)
     ap.add_argument("--restore", nargs="*", default=[])
@@ -179,6 +225,9 @@ def main() -> None:
     full, small = [v[g] for g in (0, 1) for v in full], [v[g] for g in (0, 1) for v in small]
     sf = [(stills[p], *T._detect(stills[p])) for p in people]
     ss = [prepare(stills[p], px) or prepare(stills[p], 2 * px) for p in people]
+    if args.detectors:
+        from privacy_pipeline.anonymizer.detectors import create_face_detector
+        others = {d: create_face_detector(d, padding=0) for d in ("retinaface", "haar_cascade")}
     light = not args.keys
     arc, res50 = rec.load("arcface"), None if light else load_resnet()
     V = 3
@@ -220,9 +269,15 @@ def main() -> None:
         box = {"p": [x[1] for x in items], "s": [x[1] for x in ss], "l": [x[1] for x in small]}
         C = {g: [crop(a, b) for a, b in zip(A[g], box[g])] for g in A}
         r = {"key": key, "utility": float(np.mean([c[1] for c in C["p"]])), "fallback": float(np.mean([c[2] for c in C["p"]])), "det": pack([c[1] for c in C["p"]]), "searches": searches, "attack": {}}
+        if args.detectors:
+            r["other_detectors"] = {d: pack([any(_iou((q.x, q.y, q.w, q.h), b) >= 0.5 for q in o.detect(a)) for a, b in zip(A["p"], box["p"])]) for d, o in others.items()}
+            r["portal"] = {}
         for m, (e, s) in nets.items():
             Z = {g: [c[0] for c in C[g]] if s is None else [xa.view(a, b, V, s) for a, b in zip(A[g], box[g])] for g in A}
-            r["attack"][m] = score(e(Z["p"]), who, track, clear[m][0], e(Z["s"]), clear[m][1], e(Z["l"]).reshape(2, n, -1), folds)
+            zp, zs, zl = e(Z["p"]), e(Z["s"]), e(Z["l"]).reshape(2, n, -1)
+            r["attack"][m] = score(zp, who, track, clear[m][0], zs, clear[m][1], zl, folds)
+            if args.detectors:
+                r["portal"][m] = portal(zp, who, clear[m][0], zs, clear[m][1], zl)
         if key in args.restore:
             P = []
             for f in sorted(singles.glob("*/*.jpg")):
@@ -236,6 +291,8 @@ def main() -> None:
             r["attack"]["restored"] = score(arc(Z["p"]), who, track, clear["aligned"][0], arc(Z["s"]), clear["aligned"][1], arc(Z["l"]).reshape(2, n, -1), folds)
             r["restorer_train"] = info
         res["results"].append(r)
+        if key in args.finetune_keys:
+            r["attack"]["finetuned"], r["finetune_train"] = finetuned(C, sf, full, T, who, track, n, folds, args.max_minutes * 60 - (time.time() - t0))
         r["recognizers"] = {"arcface": r["attack"]["aligned"]}
         res["complete"] = len(res["results"]) == len(todo)
         args.out.write_text(json.dumps(res))

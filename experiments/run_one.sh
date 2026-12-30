@@ -224,6 +224,30 @@ case $M in
                     mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
                     for f in P1E Still groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
                     python scripts/eval_fullframe.py --data /tmp/cp --lfw $L --reid-scale $S --keys ${K[$R]} --restore ${K[$R]} --out $O/$TAG.json; fi ;;
+  r30f)             # free (2026-12-30-f, mock review 2026-12-30d): three detectors, the restoring attacker on the rest of the grid, the fine-tuned attacker on video; see scripts/analyze_30f.py
+                    ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
+                    if (( ONE )); then K=(pixelate_r6_p0 pixelate_r7_p0 pixelate_r4_p15 pixelate_r4_p8 pixelate_r5_p15 gaussian_r115_p0 gaussian_r105_p0 gaussian_r120_p0 gaussian_r110_p0 gaussian_r100_p0 pixelate_r8_p0 pixelate_r9_p15 gaussian_r95_p0 pixelate_r9_p8 gaussian_r120_p8 gaussian_r115_p8 gaussian_r110_p8 gaussian_r105_p8 gaussian_r120_p15 gaussian_r100_p15)
+                    else K=(pixelate_r4_p8 pixelate_r4_p15 pixelate_r5_p15 gaussian_r120_p0 gaussian_r115_p0 gaussian_r110_p0 gaussian_r105_p0 gaussian_r100_p0 gaussian_r95_p0 gaussian_r120_p8 gaussian_r110_p8 gaussian_r115_p8 gaussian_r105_p8 gaussian_r120_p15 gaussian_r115_p15 gaussian_r110_p15 gaussian_r105_p15); fi
+                    # 0-3 detectors on the grid, 4-6 video, then the restorer; at 29 px 24-26 are empty
+                    N=$((R - 7))
+                    if (( N >= ${#K[@]} )); then echo '{"method": "restorer", "results": []}' > $O/$TAG.json; exit 0; fi
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    L=/tmp/dl/lfw-funneled.tgz
+                    python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
+                    if (( R <= 3 )); then
+                      python scripts/eval_scaled.py --keys grid --detect-only --recognizers arcface --lfw $L --reid-scale $S --part $R --parts 4 --out $O/$TAG.json
+                    elif (( R <= 6 )); then
+                      mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                      for f in P1E Still groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                      if (( ONE )); then case $R in 4) Q="avghead_q25 blackbox_q25 solid clear";; 5) Q="gaussian_r50_p8 gaussian_r70_p15 pixelate_r7_p8";; 6) Q="gaussian_r80_p15 gaussian_r95_p15";; esac
+                      else case $R in 4) Q="avghead_q25 gaussian_r110_p8 gaussian_r50_p8";; 5) Q="gaussian_r120_p8 blackbox_q25 gaussian_r70_p15";; 6) Q="pixelate_r5_p8 pixelate_r7_p8 gaussian_r95_p15";; esac
+                        python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
+                        python -c "import onnx2torch" 2>/dev/null || pip install -q --no-deps "onnx2torch==1.5.15"; fi
+                      # the fine-tuned attacker only on the setting that survived 30-e
+                      if (( ONE )); then python scripts/eval_fullframe.py --data /tmp/cp --lfw $L --reid-scale $S --detectors --keys $Q --out $O/$TAG.json
+                      else case $R in 4) FT=gaussian_r110_p8;; 5) FT=gaussian_r120_p8;; 6) FT=pixelate_r5_p8;; esac
+                        python scripts/eval_fullframe.py --data /tmp/cp --lfw $L --reid-scale $S --detectors --keys $Q --finetune-keys $FT --out $O/$TAG.json; fi
+                    else python scripts/eval_restorer.py --settings ${K[$N]}@box --lfw $L --reid-scale $S --part 0 --out $O/$TAG.json; fi ;;
   restorer_opts)    # free (2026-12-29-f): the restoring attacker after compression, with other seeds, with the linear head's own people, on published defaults
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_restorer.py --settings gaussian_r70_p15@j75 pixelate_r7_p8@j75 pixelate_r6_p8@j75 gaussian_r70_p15@j50 pixelate_r7_p8@j50 pixelate_r6_p8@j50 \
