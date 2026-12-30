@@ -214,6 +214,16 @@ case $M in
                       if (( R <= 7 )); then Q="--runs results/2026-12-16-a results/2026-12-18-a --part $R --parts 8"; else Q="--grid --part $((R - 8)) --parts 5"; fi
                       python scripts/eval_fullframe.py --data /tmp/cp --lfw $L --reid-scale $S $Q --out $O/$TAG.json
                     fi ;;
+  r30e)             # free (2026-12-30-e): the restoring attacker on full video frames, on the grid settings that hold the linear head to 10 %; see scripts/analyze_30e.py
+                    if [[ "$S" == "1" || "$S" == "1.0" ]]; then K=(gaussian_r100_p15 gaussian_r95_p15 gaussian_r90_p15 gaussian_r95_p8 gaussian_r90_p8 gaussian_r85_p15 gaussian_r85_p8 gaussian_r80_p15 gaussian_r80_p8)
+                    else K=(pixelate_r4_p8 pixelate_r5_p8 pixelate_r5_p15 gaussian_r115_p8 gaussian_r120_p8 gaussian_r110_p8 gaussian_r115_p15 pixelate_r6_p8 gaussian_r95_p15 gaussian_r120_p15); fi
+                    if (( R >= ${#K[@]} )); then echo '{"method": "fullframe", "results": []}' > $O/$TAG.json; else
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    L=/tmp/dl/lfw-funneled.tgz
+                    python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
+                    mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                    for f in P1E Still groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                    python scripts/eval_fullframe.py --data /tmp/cp --lfw $L --reid-scale $S --keys ${K[$R]} --restore ${K[$R]} --out $O/$TAG.json; fi ;;
   restorer_opts)    # free (2026-12-29-f): the restoring attacker after compression, with other seeds, with the linear head's own people, on published defaults
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_restorer.py --settings gaussian_r70_p15@j75 pixelate_r7_p8@j75 pixelate_r6_p8@j75 gaussian_r70_p15@j50 pixelate_r7_p8@j50 pixelate_r6_p8@j50 \

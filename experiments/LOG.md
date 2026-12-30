@@ -845,3 +845,19 @@ Pre-registered before the run (analysis code `scripts/analyze_30d.py`; the sweep
 - **candidates:** the audit grid, the best configurations of 16-a and 18-a and the 60 random settings of 20-b, in 8 parts. **grid:** the 72 strengths of 21-b, in 5 parts. ArcFace, aligned crop, plain and linear head. **controls:** bgonly_q60 and blackbox_q60 of 30-c.
 - **Primaries 1 to 5** exactly as in the header of `scripts/analyze_30d.py`, fixed with this entry. For primary 1 the result of one such setting (70 % blur) is known from 30-c.
 - Expected beforehand (written now so it cannot be fitted later): (1) they keep faces detectable; (2) carries over at 29 px, open at native size; (3) no clear advantage any more; (4) more than on the crops, open against 0.50; (5) yes.
+
+## 2026-12-30 — results of 2026-12-30-d (`scripts/analyze_30d.py`)
+- All 28 jobs complete.
+- **Registered primary 1, both sizes: "settings tuned on photos keep faces detectable on full video frames".** U 0.924 (native, the 20 face-relative settings; 0.772 over all 47) and 0.979 (29 px, 39 settings). On the crops the same settings had 0.041 and 0.030.
+- **Registered primary 2, both sizes: the order of the settings carries over**, rho 0.903 / 0.901 (17-c on the crops: 0.59 / 0.85).
+- **Registered primary 3, both sizes: no claim.** Tuning on the camera beats tuning on LFW in 100 % / 99 % of the splits but by +0.073 / +0.063, under the bar of 0.10.
+- **Registered primary 4, both sizes: "on video a useful blur or pixelation setting under the cap exists"** for the linear head: U 0.884 at 0.088 and 0.982 at 0.089 on unseen people.
+- **Registered primary 5, both sizes: no claim.** Background alone 0.034 / 0.029, under half of the 0.103 / 0.087 under a 25 % mask; removing the hair as well (60 % margin) gives the same 0.035 / 0.029. So most of what a wide view gains comes from the ring between 25 % and 60 % around the face: hair, ears, chin, collar.
+- **So three statements of the paper, based on the 96 x 96 crops, are withdrawn:** tuned settings lose detectability on video, tuning on the camera is needed, nothing useful under the cap is left on video.
+- No API cost.
+
+## 2026-12-30-e — free: the restoring attacker on full video frames
+Pre-registered before the run (analysis code `scripts/analyze_30e.py`). No LLM jobs. Method `r30e`, one setting per job.
+- Why: 30-d's primary 4 holds for the linear head. On photos every such setting falls to the restoring attacker.
+- Settings as listed in `experiments/run_one.sh`. **Primaries 1 and 2** exactly as in the header of `scripts/analyze_30e.py`, fixed with this entry.
+- Expected beforehand (written now so it cannot be fitted later): (1) open at native size, a survivor at 29 px, because restoration is trained on photos and gained less on video; (2) yes, since the wide view named about 0.2 under every mask.
