@@ -807,3 +807,15 @@ Pre-registered before the run (analysis code `scripts/analyze_30b.py`; unit test
 - **`@box`:** where the detector finds no face in the anonymized frame, the crop is aligned on the landmarks of an average face in the known box.
 - **Primaries 1 to 6** exactly as in the header of `scripts/analyze_30b.py`, fixed with this entry. For primary 1 the result of the narrower mask of 30-a is known.
 - Expected beforehand (written now so it cannot be fitted later): (1) useful, strongest attacker below 0.05 at 96 px; (2) open, between 0.02 and 0.10; (3) open; (4) useful; (5) the drawn head gives boxes back; (6) the attacker was too weak.
+
+## 2026-12-30 — results of 2026-12-30-b (`scripts/analyze_30b.py`)
+- All 42 jobs complete.
+- **Registered primary 1, both sizes: the average-head mask with a 25 % margin is "useful under the cap".** U 0.997 / 0.999, strongest attacker 0.005 / 0.005 (plain, linear head and three recognizers, restored, fine-tuned ArcFace). Margin 10 %: 0.074 / 0.050. Margin 40 %: 0.005 / 0.006.
+- **Registered primary 2, both sizes: "the opaque mask holds against an attacker who aligns on the box"**, but at 96 px only just: 0.045 (bar 0.05) with 15 px padding, four times the 0.010 found before. With 8 px padding the linear head reaches 0.083. A black mask with a 25 % margin: 0.011 / 0.009.
+- **Registered primary 3, both sizes: the deface default "stays under the cap"**: 0.072 / 0.064.
+- **Registered primary 4, both sizes: "useful under the cap" on video**: U 1.000, frames 0.002 / 0.000.
+- **Registered primary 5: "the drawn head gives person boxes back"**: 0.817 against 0.620 (+0.197).
+- **Registered primary 6 (96 px): "our attacker was too weak where no face is found"** (+0.131). 7 blocks 0.206 -> 0.322, 6 blocks 0.131 -> 0.223, 4 blocks 0.034 -> 0.221. At 29 px: +0.049; 4 blocks 0.067 -> 0.172, so the setting named in the paper as the most detectable one under the cap is over it.
+- Video, aligned on the box, restored: 70 % blur 0.376 / 0.244 of frames (tracks 0.512 / 0.326), 7 blocks 0.063 / 0.119.
+- Expected (3) at 96 px was open; the rest came out as expected.
+- No API cost.
