@@ -254,7 +254,7 @@ def main() -> None:
     def anon_crop(frame, box, spec):
         a = T.anonymize(frame, box, spec)
         d = T._detect(a)
-        return (T._align(a, d[1]) if d is not None else T._crop(a, box)), d is not None and _iou(d[0], box) >= 0.5
+        return (T._align(a, d[1]) if d is not None else T._crop(a, box)), d is not None and _iou(d[0], box) >= 0.5, d is None
 
     if args.grid:
         from eval_scaled import strength_grid
@@ -283,9 +283,11 @@ def main() -> None:
             print("time limit, stopping", flush=True)
             break
         pc = [anon_crop(x, b, spec) for x, b in items]
+        fallback = float(np.mean([v[2] for v in pc]))
+        pc = [v[:2] for v in pc]
         lc = [anon_crop(x[0], x[1], spec)[0] for pair in zip(*lfw_small) for x in pair]
         sc = [anon_crop(x[0], x[1], spec)[0] for x in ref_small]
-        r = {"spec": asdict(spec), "key": spec.key, "utility": float(np.mean([f for _, f in pc])), "det": pack([f for _, f in pc]),
+        r = {"spec": asdict(spec), "key": spec.key, "utility": float(np.mean([f for _, f in pc])), "fallback": fallback, "det": pack([f for _, f in pc]),
              "searches": searches, "recognizers": {}}
         for name, e in emb.items():
             r["recognizers"][name] = score(e([c for c, _ in pc]), who, track, still_c[name], e(sc), lfw_c[name],

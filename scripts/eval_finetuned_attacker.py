@@ -51,6 +51,11 @@ def parse_key(key: str):
 
     if key in ("clear", "solid"):
         return AnonSpec(key)
+    m = re.fullmatch(r"(solid|avgface)_p(\d+)", key)
+    if m:
+        from extra_anonymizers import ExtraSpec
+
+        return AnonSpec("solid", 0, "absolute", int(m[2])) if m[1] == "solid" else ExtraSpec("avgface", 0, padding=int(m[2]))
     m = re.fullmatch(r"(gaussian|pixelate)_([ar])([0-9.]+)_p(\d+)", key)
     if not m:
         raise ValueError(f"bad setting key {key}")

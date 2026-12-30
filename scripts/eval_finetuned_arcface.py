@@ -216,7 +216,12 @@ def main() -> None:
     from eval_trained_attacker import build_train_gallery
     from privacy_pipeline.attacks.reid_eval import DEFAULT_ARCFACE, ReIDEvaluator, _iou
 
+    import extra_anonymizers as xa
+
     class Faces(ReIDEvaluator):
+        def anonymize(self, frame, box, spec):
+            return xa.anonymize(frame, box, spec) if isinstance(spec, xa.ExtraSpec) else super().anonymize(frame, box, spec)
+
         def evaluate(self, spec):
             return {"attack_acc": float("nan")}
 

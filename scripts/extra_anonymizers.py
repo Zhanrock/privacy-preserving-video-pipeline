@@ -23,10 +23,15 @@ their published sources, not by anything we measured:
   stay detectable): a black box blended over the padded face region, y = round((1 - opacity) x) in 8 bits. The
   "invert" variant is what an attacker who knows the opacity sees after dividing by (1 - opacity) again; only the
   8-bit rounding is lost.
+* average face (run 2026-12-30-a): an opaque black mask over the padded region with one fixed picture drawn into the face
+  box, the average of several thousand aligned LFW faces (scripts/make_average_face.py). The limiting case of k-Same (Newton
+  et al., 2005) with k = everybody: no pixel of the region depends on the person; only the box does, as for a solid mask.
 """
 
 from __future__ import annotations
 
+import functools
+import os
 import zlib
 from dataclasses import dataclass
 
@@ -49,6 +54,8 @@ class ExtraSpec:
 
     @property
     def key(self) -> str:
+        if self.method == "avgface":
+            return f"avgface_p{self.padding}"
         if self.method == "opacity":
             return f"opacity_{self.strength:g}_p{self.padding}" + (f"_j{self.jpeg}" if self.jpeg else "") + ("_inv" if self.invert else "")
         if self.method == "dppix":
@@ -146,7 +153,37 @@ def opacity_mask(frame, box, spec: ExtraSpec):
     return out
 
 
+AVERAGE_FACE = os.environ.get("AVERAGE_FACE", "/tmp/average_face.png")
+
+
+@functools.lru_cache(maxsize=2)
+def _average_face(path):
+    im = cv2.imread(path)
+    if im is None:
+        raise FileNotFoundError(f"{path}: run scripts/make_average_face.py first")
+    return im
+
+
+def average_face_mask(frame, box, spec: ExtraSpec, path=None):
+    """Nothing but the frame's size, the box and whether the frame is grey enters the padded region."""
+    out, face = frame.copy(), _average_face(path or AVERAGE_FACE)
+    x1, y1, x2, y2 = _region(frame, box, spec.padding)
+    if x2 <= x1 or y2 <= y1:
+        return out
+    out[y1:y2, x1:x2] = 0
+    x, y, w, h = (int(v) for v in box)
+    if np.array_equal(frame[..., 0], frame[..., 1]) and np.array_equal(frame[..., 1], frame[..., 2]):
+        face = cv2.cvtColor(cv2.cvtColor(face, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    face = cv2.resize(face, (w, h), interpolation=cv2.INTER_AREA if w < face.shape[1] else cv2.INTER_LINEAR)
+    H, W = frame.shape[:2]
+    a, b, c, d = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+    out[b:d, a:c] = face[b - y:d - y, a - x:c - x]
+    return out
+
+
 def anonymize(frame, box, spec: ExtraSpec):
+    if spec.method == "avgface":
+        return average_face_mask(frame, box, spec)
     if spec.method == "opacity":
         return opacity_mask(frame, box, spec)
     return dppix(frame, box, spec) if spec.method == "dppix" else deface_filter(frame, box, spec)

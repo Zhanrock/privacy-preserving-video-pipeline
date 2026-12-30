@@ -124,6 +124,7 @@ def main() -> None:
     ap.add_argument("--grid", action="store_true", help="score strength_grid() instead of the settings of --runs")
     ap.add_argument("--extra", action="store_true", help="score extra_anonymizers.extra_grid() (DP-Pix, deface; run 2026-12-26-a)")
     ap.add_argument("--opacity", action="store_true", help="score extra_anonymizers.opacity_grid() (semi-transparent masks; run 2026-12-29-b)")
+    ap.add_argument("--keys", nargs="+", default=[], help="score these setting keys and count re-detections by RetinaFace and Haar cascades too (run 2026-12-30-a)")
     ap.add_argument("--jpeg", action="store_true", help="with --opacity: score opacity_jpeg_grid() instead (run 2026-12-29-c)")
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
@@ -134,7 +135,7 @@ def main() -> None:
     ap.add_argument("--max-minutes", type=float, default=150)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
-    if bool(args.runs) + args.grid + args.extra + args.opacity != 1:
+    if bool(args.runs) + args.grid + args.extra + args.opacity + bool(args.keys) != 1:
         ap.error("give exactly one of --runs, --grid, --extra, --opacity")
     t0 = time.time()
 
@@ -175,7 +176,12 @@ def main() -> None:
             print("MISSING", r, missing[r], flush=True)
     assert emb and ("arcface" in emb or "arcface" not in args.recognizers), "the searches' own recognizer is required"
     clear = {r: e(faces.clear_crops)[order] for r, e in emb.items()}
-    todo = [(s, []) for s in (xa.extra_grid() if args.extra else xa.opacity_jpeg_grid() if args.jpeg else xa.opacity_grid())] if args.extra or args.opacity else strength_grid() if args.grid else (settings_at(args.runs, args.reid_scale, args.budgets, args.methods) if args.budgets else settings(args.runs, args.reid_scale))
+    if args.keys:
+        from eval_finetuned_attacker import parse_key
+        from privacy_pipeline.anonymizer.detectors import create_face_detector
+
+        others = {d: create_face_detector(d, padding=0) for d in ("retinaface", "haar_cascade")}
+    todo = [(parse_key(k), []) for k in args.keys] if args.keys else [(s, []) for s in (xa.extra_grid() if args.extra else xa.opacity_jpeg_grid() if args.jpeg else xa.opacity_grid())] if args.extra or args.opacity else strength_grid() if args.grid else (settings_at(args.runs, args.reid_scale, args.budgets, args.methods) if args.budgets else settings(args.runs, args.reid_scale))
     res = {"method": "scaled", "reid_scale": args.reid_scale, "part": args.part, "parts": args.parts,
            "n_settings_total": len(todo), "n_people": len(people), "n_people_found": n, "chance": 1 / len(people),
            "median_face_px": faces.face_px, "head": HEAD, "missing_recognizers": missing, "folds": folds.tolist(),
@@ -189,14 +195,16 @@ def main() -> None:
         if (time.time() - t0) / 60 > args.max_minutes:
             print("time limit, stopping", flush=True)
             break
-        crops, found = [], np.zeros(len(faces.items), bool)
+        crops, found, seen = [], np.zeros(len(faces.items), bool), {}
         for i, (_, frame, box, _) in enumerate(faces.items):
             a = faces.anonymize(frame, box, spec)
             d = faces._detect(a)
             found[i] = d is not None and _iou(d[0], box) >= 0.5
             crops.append(faces._align(a, d[1]) if d is not None else faces._crop(a, box))
+            for k, o in (others.items() if args.keys else ()):
+                seen.setdefault(k, []).append(any(_iou((q.x, q.y, q.w, q.h), box) >= 0.5 for q in o.detect(a)))
         r = {"spec": asdict(spec), "key": spec.key, "utility": float(found[order].mean()),
-             "found": [pack(found[order[0]]), pack(found[order[1]])], "searches": searches, "recognizers": {}}
+             "found": [pack(found[order[0]]), pack(found[order[1]])], "searches": searches, "other_detectors": {k: float(np.array(v)[order].mean()) for k, v in seen.items()}, "recognizers": {}}
         for name, e in emb.items():
             r["recognizers"][name] = score(e(crops)[order], clear[name], people, folds)
         res["results"].append(r)

@@ -206,7 +206,8 @@ def load_images(max_images):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--runs", type=Path, nargs="+", required=True)
+    ap.add_argument("--runs", type=Path, nargs="+", default=[])
+    ap.add_argument("--keys", nargs="+", default=None, help="2026-12-30-a: score these setting keys instead of the settings of --runs")
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--parts", type=int, default=10)
     ap.add_argument("--max-images", type=int, default=400)
@@ -221,9 +222,15 @@ def main() -> None:
 
     from privacy_pipeline.attacks.reid_eval import ReIDEvaluator
 
+    import extra_anonymizers as xa
+    from eval_finetuned_attacker import parse_key
+
     class Tools(ReIDEvaluator):
         def __init__(self):
             pass
+
+        def anonymize(self, frame, box, spec):
+            return xa.anonymize(frame, box, spec) if isinstance(spec, xa.ExtraSpec) else super().anonymize(frame, box, spec)
 
     T = Tools()
     dets = {"hog": Hog()}
@@ -241,7 +248,7 @@ def main() -> None:
     print(f"{len(imgs)} images, {sum(len(b) for _, b in imgs)} faces; reference persons " +
           ", ".join(f"{k} {sum(map(len, v))}" for k, v in ref.items()) + f"; check {check}; {time.time() - t0:.0f}s", flush=True)
 
-    todo = settings_all(args.runs)
+    todo = [(parse_key(k), []) for k in args.keys] if args.keys else settings_all(args.runs)
     bins_ref = None
     if args.breakdown:
         bins_ref = {k: {b: sum(face_bin(p, fb) == b for r, (_, fb) in zip(v, imgs) for p in r) for b in BINS}

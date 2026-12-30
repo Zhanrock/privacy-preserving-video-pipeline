@@ -776,3 +776,14 @@ Pre-registered before the run (analysis code `scripts/analyze_29f.py`, unit test
 - Reported: seeds within 1.6 points; pixelate_r4_p0 at 29 px 0.067 with U 0.455; gaussian_r100_p8 0.154 / 0.123; DP-Pix 0.027 / 0.006.
 - Expected (4) was wrong at 96 px: deface did not pass 0.10. The rest came out as expected.
 - No API cost.
+
+## 2026-12-30-a — free: a mask that keeps the face detectable, the settings nearest the cap, a published restorer design, H.264 (mock review 2026-12-29d)
+Pre-registered before the run (analysis code `scripts/analyze_30a.py`; unit tests `tests/unit/test_average_face.py`, `test_restorer.py`). No LLM jobs. Method `r30a`, one job per repeat.
+- Why: the review asks for an anonymizer that tries to keep faces detectable, a published restorer, a video codec, and the restoring attacker on the settings nearest the cap. Third-party anonymizers and restorers are not installed; the two below are written from the published descriptions.
+- **Average-face mask** (`avgface`): a solid mask with one fixed picture, the average of the one-photo LFW people, in the face box; k-Same (Newton et al. 2005) with k = everybody. Plain and trained attackers with three recognizers, the restoring attacker, the fine-tuned ArcFace; re-detection also by RetinaFace (0.5) and Haar cascades; on ChokePoint; person boxes on WIDER FACE with paddings 0, 8 and 15 next to the solid mask and the 70 % blur.
+- **Near the cap:** gaussian 80 % pad 0, 85 % pad 8, 90 % pads 0, 8, 15 and pixelate 8 blocks pads 8, 15, restoring attacker.
+- **`@fant`:** our reimplementation of the Fantomas autoencoder (Todt et al. 2024): layers, SSIM loss, learning rate, batch size, schedule and stopping rule as published; channel counts, optimizer and validation split are ours because the text does not give them; 112 px input. A job stopped by the time limit counts with its best weights.
+- **`@h23`, `@h33`:** libx264 at CRF 23 and 33, the last frame of a 12-frame clip that pans one pixel per frame, training and test frames alike.
+- **ChokePoint:** 70 % blur and 7 blocks repeated to store the fallback share, which 29-f did not.
+- **Primaries 1 to 6** exactly as in the header of `scripts/analyze_30a.py`, fixed with this entry.
+- Expected beforehand (written now so it cannot be fitted later): (1) useful at both sizes, attackers near the solid mask's 1 %, since only the box carries information; (2) the same on video; (3) open; (4) all over the cap; (5) the published design is weaker on these 4,069 photos; (6) a gain at 96 px, open at 29 px.

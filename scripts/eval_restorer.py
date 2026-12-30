@@ -15,6 +15,9 @@ test, at that JPEG quality; "@s1" changes the training seed; "@fold" trains one 
 (the people the linear head sees) instead of the one-photo people. "head_more" is the linear head on UNRESTORED crops fitted
 with the one-photo people added, so that method and amount of training data can be told apart. "fallback" is the share of
 test crops for which the detector found no face and the crop was cut with the clear frame's box.
+Run 2026-12-30-a: "@h23" passes every anonymized frame, training and test, through H.264 at that constant rate factor, as the last
+frame of a 12-frame clip that pans by one pixel per frame (h264 below). "@fant" replaces the U-Net by our own reimplementation of the
+published Fantomas autoencoder (Todt et al., PoPETs 2024, Section 5 and Appendix B), see make_fantomas and train_fantomas.
 One setting per job: repeat r scores --settings[r] (default SETTINGS; run 2026-12-29-e gives its own list). Hits are stored per person as in eval_scaled.py.
 """
 
@@ -75,6 +78,78 @@ def make_net(width: int = 16):
     return UNet()
 
 
+def make_fantomas(c1: int = 32, c2: int = 8, size: int = SIZE):
+    """Published design: two convolutions, each with LeakyReLU and max pooling, one linear layer over the whole code, two transposed
+    convolutions with LeakyReLU, one convolution back to three channels. The paper's channel counts are not in its text; ours keep the
+    linear layer (6,272 x 6,272) trainable on a CPU, and the input is the 112 px crop of our other attackers instead of 224 px."""
+    import torch.nn as nn
+
+    s = size // 4
+    n = c2 * s * s
+    return nn.Sequential(nn.Conv2d(3, c1, 3, padding=1), nn.LeakyReLU(), nn.MaxPool2d(2), nn.Conv2d(c1, c2, 3, padding=1), nn.LeakyReLU(),
+                         nn.MaxPool2d(2), nn.Flatten(), nn.Linear(n, n), nn.Unflatten(1, (c2, s, s)), nn.ConvTranspose2d(c2, c1, 2, stride=2),
+                         nn.LeakyReLU(), nn.ConvTranspose2d(c1, c1, 2, stride=2), nn.LeakyReLU(), nn.Conv2d(c1, 3, 3, padding=1))
+
+
+def ssim(x, y, win=11, sigma=1.5):
+    """Mean structural similarity of two (N, 3, H, W) batches in [0, 1], Gaussian window."""
+    import torch
+    import torch.nn.functional as F
+
+    g = torch.exp(-(torch.arange(win) - win // 2).float() ** 2 / (2 * sigma ** 2))
+    g = g / g.sum()
+    f = lambda z: F.conv2d(F.conv2d(z, g.view(1, 1, 1, -1).repeat(3, 1, 1, 1), groups=3), g.view(1, 1, -1, 1).repeat(3, 1, 1, 1), groups=3)   # noqa: E731
+    mx, my = f(x), f(y)
+    vx, vy, c = f(x * x) - mx * mx, f(y * y) - my * my, f(x * y) - mx * my
+    return (((2 * mx * my + 1e-4) * (2 * c + 9e-4)) / ((mx * mx + my * my + 1e-4) * (vx + vy + 9e-4))).mean()
+
+
+def train_fantomas(X, Y, epochs=200, batch=64, seed=0, budget=None, log=print):
+    """Published schedule: SSIM loss, learning rate 1e-4, batch 64, rate x 0.75 after 5 epochs without a better validation loss, at most 200
+    epochs, stop after 20 without improvement; the best weights are kept. Ours: Adam and a 10 % validation split."""
+    import copy
+
+    import torch
+
+    torch.manual_seed(seed)
+    g = np.random.default_rng(seed)
+    net, idx = make_fantomas(), g.permutation(len(X))
+    va, tr = idx[:max(len(X) // 10, 1)], idx[max(len(X) // 10, 1):]
+    opt = torch.optim.Adam(net.parameters(), 1e-4)
+    sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, factor=0.75, patience=5)
+    t0, best, keep, since, val, done = time.time(), np.inf, None, 0, [], False
+    for ep in range(epochs):
+        p = g.permutation(tr)
+        for i in range(0, max(len(p) - batch, 0) + 1, batch):
+            b = p[i:i + batch]
+            loss = 1 - ssim(net(torch.from_numpy(to_x(X[b]))), torch.from_numpy(to_x(Y[b])))
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+        with torch.no_grad():
+            v = float(np.mean([1 - ssim(net(torch.from_numpy(to_x(X[va[i:i + batch]]))), torch.from_numpy(to_x(Y[va[i:i + batch]]))).item()
+                               for i in range(0, len(va), batch)]))
+        sched.step(v)
+        val.append(v)
+        if v < best:
+            best, keep, since = v, copy.deepcopy(net.state_dict()), 0
+        else:
+            since += 1
+        per = (time.time() - t0) / (ep + 1)
+        if ep % 5 == 0:
+            log(f"  epoch {ep + 1} validation 1-SSIM {v:.4f} best {best:.4f} [{per:.0f}s/epoch]")
+        if since >= 20 or ep + 1 == epochs:
+            done = True
+            break
+        if budget and per * (ep + 2) > budget:
+            log("  time: stopping early")
+            break
+    net.load_state_dict(keep)
+    net.eval()
+    n = len(val)
+    return net, {"epochs_run": n, "epochs_planned": n if done else epochs, "validation": val, "best": best}
+
+
 def to_x(crops):
     return (np.stack(crops).astype(np.float32) / 255.0).transpose(0, 3, 1, 2)
 
@@ -129,12 +204,12 @@ def parse_job(name):
     import extra_anonymizers as xa
 
     key, *opts = name.split("@")
-    o = {"jpeg": 0, "seed": 0, "fold": False}
+    o = {"jpeg": 0, "seed": 0, "fold": False, "h264": 0, "fant": False}
     for x in opts:
-        if x == "fold":
-            o["fold"] = True
-        elif x[0] in "js" and x[1:].isdigit():
-            o["jpeg" if x[0] == "j" else "seed"] = int(x[1:])
+        if x in ("fold", "fant"):
+            o[x] = True
+        elif x[0] in "jsh" and x[1:].isdigit():
+            o[{"j": "jpeg", "s": "seed", "h": "h264"}[x[0]]] = int(x[1:])
         else:
             raise ValueError(name)
     extra = {"deface": xa.ExtraSpec("deface_blur", mask_scale=1.3, ellipse=True), "dppix": xa.ExtraSpec("dppix", 16, "absolute", 8, 16, 0.5)}
@@ -149,7 +224,33 @@ def compress(im, quality):
     return cv2.imdecode(buf, cv2.IMREAD_COLOR)
 
 
-def pair(tools, full, scale, spec, iou, jpeg=0):
+def h264(im, crf, n=12):
+    """The last frame of an n-frame H.264 clip (libx264, preset medium, 4:2:0) in which the scene pans by one pixel per frame and
+    ends on `im`; borders are replicated."""
+    if not crf:
+        return im
+    import io
+
+    import av
+
+    H, W = im.shape[:2]
+    big = cv2.copyMakeBorder(im, 0, H % 2, n, n + W % 2, cv2.BORDER_REPLICATE)
+    h, w, buf = H + H % 2, W + W % 2, io.BytesIO()
+    with av.open(buf, "w", format="mp4") as c:
+        s = c.add_stream("libx264", rate=25, options={"crf": str(crf), "preset": "medium"})
+        s.width, s.height, s.pix_fmt = w, h, "yuv420p"
+        for i in range(n):
+            o = i + 1
+            c.mux(s.encode(av.VideoFrame.from_ndarray(np.ascontiguousarray(big[:, o:o + w]), format="bgr24")))
+        c.mux(s.encode())
+    buf.seek(0)
+    with av.open(buf) as c:
+        out = [f.to_ndarray(format="bgr24") for f in c.decode(video=0)]
+    assert len(out) == n
+    return np.ascontiguousarray(out[-1][:H, :W])
+
+
+def pair(tools, full, scale, spec, iou, jpeg=0, crf=0):
     """(anonymized crop, clear full-resolution crop under the same transform, clear aligned gallery crop, found) or None."""
     from privacy_pipeline.attacks.reid_eval import ARCFACE_TEMPLATE
 
@@ -158,7 +259,7 @@ def pair(tools, full, scale, spec, iou, jpeg=0):
     if dc is None or d is None:
         return None
     box = d[0]
-    a = compress(tools.anonymize(frame, box, spec), jpeg)
+    a = h264(compress(tools.anonymize(frame, box, spec), jpeg), crf)
     da = tools._detect(a)
     if da is not None:
         crop = tools._align(a, da[1])
@@ -205,7 +306,7 @@ def main() -> None:
 
     def load(folder):
         for p in sorted(folder.iterdir()):
-            yield p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou, opt["jpeg"]) for f in sorted(p.glob("*.jpg"))]
+            yield p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou, opt["jpeg"], opt["h264"]) for f in sorted(p.glob("*.jpg"))]
 
     P = [v[0] for _, v in load(root / "train") if v[0]]
     X, Y, XC = np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), [p[2] for p in P]
@@ -238,7 +339,7 @@ def main() -> None:
     say = lambda s: print(s, flush=True)                 # noqa: E731
     left = args.max_minutes * 60 - (time.time() - t0)
     if not opt["fold"]:
-        net, info = train(X, Y, args.epochs, seed=opt["seed"], budget=left, log=say)
+        net, info = train_fantomas(X, Y, seed=opt["seed"], budget=left, log=say) if opt["fant"] else train(X, Y, args.epochs, seed=opt["seed"], budget=left, log=say)
         rest = score(emb(restore(net, flat(A))), clear, people, folds)
     else:
         H, infos, fa, fb = {}, [], np.stack(flat(A)), np.stack(flat(B))
