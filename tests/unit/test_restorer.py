@@ -71,6 +71,6 @@ def test_h264_keeps_the_frame_in_place():
     pytest.importorskip("av")
     g = np.random.default_rng(3)
     im = cv2.GaussianBlur(g.integers(0, 255, (75, 81, 3), dtype=np.uint8), (0, 0), 4)
-    y = er.h264(im, 18)
+    y = r.h264(im, 18)
     d = [np.abs(np.roll(y, s, 1).astype(int) - im)[:, 5:-5].mean() for s in (-2, -1, 0, 1, 2)]
     assert y.shape == im.shape and int(np.argmin(d)) == 2
