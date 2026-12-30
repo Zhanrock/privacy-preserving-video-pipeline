@@ -252,6 +252,28 @@ case $M in
                     if [[ "$S" == "1" || "$S" == "1.0" ]]; then K="pixelate_r5_p15 gaussian_r110_p15 gaussian_r90_p15 pixelate_r9_p15"; else K="pixelate_r5_p15 pixelate_r9_p15"; fi
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --keys $K --detect-only --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json ;;
+  r30h)             # free (2026-12-30-h, mock review 2026-12-30e): H.264 completed, the setting nearest the bar restored, the portal people alone; see scripts/analyze_30h.py
+                    ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
+                    # 0 nearest the bar; 1-7 H.264, restorer; 8-9 H.264, fine-tuned (29 px); 10-13 video
+                    if (( ONE && (R == 8 || R == 9) )); then echo '{"method": "finetuned_arcface", "results": []}' > $O/$TAG.json; exit 0; fi
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    L=/tmp/dl/lfw-funneled.tgz
+                    python -c "import av" 2>/dev/null || pip install -q av
+                    python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
+                    if (( R <= 7 )); then
+                      python scripts/eval_restorer.py --detectors --settings gaussian_r85_p15@box gaussian_r70_p15@h33@box pixelate_r7_p8@h33@box pixelate_r6_p8@h33@box \
+                        gaussian_r70_p15@h23@box pixelate_r7_p8@h23@box pixelate_r6_p8@h23@box clear@h33 --lfw $L --reid-scale $S --part $R --max-minutes 140 --out $O/$TAG.json
+                    elif (( R <= 9 )); then
+                      python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
+                      python -c "import onnx2torch" 2>/dev/null || pip install -q --no-deps "onnx2torch==1.5.15"
+                      python scripts/eval_finetuned_arcface.py --settings gaussian_r70_p15@h33 pixelate_r6_p8@h33 --lfw $L --reid-scale $S --part $((R - 8)) --out $O/$TAG.json
+                    else
+                      mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                      for f in P1E Still groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                      if (( ONE )); then K=(gaussian_r70_p15 gaussian_r95_p15 gaussian_r100_p15 avghead_q25); else K=(gaussian_r110_p8 gaussian_r120_p8 pixelate_r5_p8 avghead_q25); fi
+                      X=${K[$((R - 10))]}
+                      python scripts/eval_fullframe.py --data /tmp/cp --lfw $L --reid-scale $S --detectors --face-only --keys $X --restore $X --out $O/$TAG.json
+                    fi ;;
   restorer_opts)    # free (2026-12-29-f): the restoring attacker after compression, with other seeds, with the linear head's own people, on published defaults
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_restorer.py --settings gaussian_r70_p15@j75 pixelate_r7_p8@j75 pixelate_r6_p8@j75 gaussian_r70_p15@j50 pixelate_r7_p8@j50 pixelate_r6_p8@j50 \

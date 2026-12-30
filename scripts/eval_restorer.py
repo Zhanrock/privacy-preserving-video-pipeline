@@ -263,6 +263,7 @@ def pair(tools, full, scale, spec, iou, jpeg=0, crf=0, on_box=False):
     box = d[0]
     a = h264(compress(tools.anonymize(frame, box, spec), jpeg), crf)
     da = tools._detect(a)
+    seen = {d: any(iou((q.x, q.y, q.w, q.h), box) >= 0.5 for q in o.detect(a)) for d, o in getattr(tools, "others", {}).items()}
     if da is not None:
         crop = tools._align(a, da[1])
         M, _ = cv2.estimateAffinePartial2D(da[1] / scale, ARCFACE_TEMPLATE, method=cv2.LMEDS)
@@ -276,7 +277,7 @@ def pair(tools, full, scale, spec, iou, jpeg=0, crf=0, on_box=False):
     else:
         crop = tools._crop(a, box)
         target = tools._crop(full, tuple(int(round(v / scale)) for v in box))
-    return crop, target, tools._align(full, dc[1]), da is not None and iou(da[0], box) >= 0.5, da is None
+    return crop, target, tools._align(full, dc[1]), da is not None and iou(da[0], box) >= 0.5, da is None, seen
 
 
 def main() -> None:
@@ -286,6 +287,7 @@ def main() -> None:
     ap.add_argument("--part", type=int, required=True)
     ap.add_argument("--epochs", type=int, default=EPOCHS)
     ap.add_argument("--settings", nargs="+", default=list(SETTINGS))
+    ap.add_argument("--detectors", action="store_true", help="also re-detection by RetinaFace and Haar on the test frames (2026-12-30-h)")
     ap.add_argument("--max-minutes", type=float, default=150)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -319,12 +321,15 @@ def main() -> None:
     P = [v[0] for _, v in load(root / "train") if v[0]]
     X, Y, XC = np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), [p[2] for p in P]
     del P
-    names, A, B, C, F, L = [], [], [], [], [], []
+    if args.detectors:
+        from privacy_pipeline.anonymizer.detectors import create_face_detector
+        T.others = {d: create_face_detector(d, padding=0) for d in ("retinaface", "haar_cascade")}
+    names, A, B, C, F, L, O = [], [], [], [], [], [], []
     for name, v in load(root / "test"):
         if len(v) == 2 and all(v):
             names.append(name)
             A.append([p[0] for p in v]); B.append([p[1] for p in v]); C.append([p[2] for p in v])   # noqa: E702
-            F.append([p[3] for p in v]); L.append([p[4] for p in v])   # noqa: E702
+            F.append([p[3] for p in v]); L.append([p[4] for p in v]); O.append([p[5] for p in v])   # noqa: E702
     n = len(names)
     people, folds = np.array(names), np.random.default_rng(0).permutation(n) % 2
     flat = lambda Z: [z[g] for g in (0, 1) for z in Z]   # noqa: E731  photo-major
@@ -363,7 +368,7 @@ def main() -> None:
         info = {"epochs_run": min(i["epochs_run"] for i in infos), "epochs_planned": infos[0]["epochs_planned"], "folds": infos}
         info["epochs_run"] = info["epochs_planned"] if all(i["epochs_run"] == i["epochs_planned"] for i in infos) else info["epochs_run"]
     F = np.array(F)
-    res = {"method": "restorer", "reid_scale": args.reid_scale, "part": args.part, "setting": spec.key, "job": args.settings[args.part], **opt, "spec": asdict(spec), "fallback": float(np.mean(L)),
+    res = {"method": "restorer", "reid_scale": args.reid_scale, "part": args.part, "setting": spec.key, "job": args.settings[args.part], **opt, "spec": asdict(spec), "fallback": float(np.mean(L)), "other_detectors": {d: float(np.mean([p[d] for v in O for p in v])) for d in O[0][0]},
            "head_more": {"acc": float(more.mean()), "hits": [pack(more[0]), pack(more[1])]},
            "n_people": n, "n_train_photos": len(X), "folds": folds.tolist(), "utility": float(F.mean()),
            "found": [pack(F[:, 0]), pack(F[:, 1])], "unrestored": base, "restored": rest, "train": info,

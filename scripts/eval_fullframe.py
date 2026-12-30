@@ -144,6 +144,7 @@ def main() -> None:
     ap.add_argument("--grid", action="store_true", help="the strength grid of 24-a, aligned ArcFace only (2026-12-30-d)")
     ap.add_argument("--runs", type=Path, nargs="+", default=[], help="the candidates of 20-b, aligned ArcFace only (2026-12-30-d)")
     ap.add_argument("--detectors", action="store_true", help="also re-detection by RetinaFace and Haar, and the attacks in a gallery of the portal people alone (2026-12-30-f)")
+    ap.add_argument("--face-only", action="store_true", help="aligned ArcFace only, no wide views")
     ap.add_argument("--finetune-keys", nargs="*", default=[], help="settings that also face ArcFace fine-tuned on all LFW people at the probes' size, as eval_finetuned_arcface.py (2026-12-30-f)")
     ap.add_argument("--part", type=int, default=0)
     ap.add_argument("--parts", type=int, default=1)
@@ -228,7 +229,7 @@ def main() -> None:
     if args.detectors:
         from privacy_pipeline.anonymizer.detectors import create_face_detector
         others = {d: create_face_detector(d, padding=0) for d in ("retinaface", "haar_cascade")}
-    light = not args.keys
+    light = not args.keys or args.face_only
     arc, res50 = rec.load("arcface"), None if light else load_resnet()
     V = 3
     nets = {"aligned": (arc, None), "arcface_v3": (arc, 112), "resnet50_v3": (res50, 224)}
@@ -258,7 +259,7 @@ def main() -> None:
         todo += extra_settings(60, 2020, {s.key for s, _ in todo})
     res["n_settings_total"] = len(todo)
     todo = todo[args.part::args.parts]
-    if light and todo[0][0].method != "clear":
+    if light and not args.keys and todo[0][0].method != "clear":
         todo = [(parse_key("clear"), [])] + todo
     for spec, searches in todo:
         key = args.keys[len(res["results"])] if args.keys else spec.key
@@ -288,7 +289,10 @@ def main() -> None:
                     P.append(v[:2])
             net, info = er.train(np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), log=lambda s: print(s, flush=True), budget=args.max_minutes * 60 - (time.time() - t0))
             Z = {g: er.restore(net, [c[0] for c in C[g]]) for g in C}
-            r["attack"]["restored"] = score(arc(Z["p"]), who, track, clear["aligned"][0], arc(Z["s"]), clear["aligned"][1], arc(Z["l"]).reshape(2, n, -1), folds)
+            zp, zs, zl = arc(Z["p"]), arc(Z["s"]), arc(Z["l"]).reshape(2, n, -1)
+            r["attack"]["restored"] = score(zp, who, track, clear["aligned"][0], zs, clear["aligned"][1], zl, folds)
+            if args.detectors:
+                r["portal"]["restored"] = portal(zp, who, clear["aligned"][0], zs, clear["aligned"][1], zl)
             r["restorer_train"] = info
         res["results"].append(r)
         if key in args.finetune_keys:

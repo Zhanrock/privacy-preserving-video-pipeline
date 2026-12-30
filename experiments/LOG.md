@@ -900,3 +900,15 @@ Same script, same rule (primary 1 of 30-f). No new hypothesis.
 - Both jobs complete; all 72 settings now have three detectors at both sizes.
 - **Registered primary 1 of 30-f, both sizes, all three detectors: "no setting of the grid is useful under the cap for this detector".** Settings with U >= 0.50: 29 / 11 / 37 (96 px; YuNet / RetinaFace / Haar) and 49 / 7 / 14 (29 px). Lowest strongest-attack rate among them: 0.134 / 0.316 / 0.165 and 0.122 / 0.393 / 0.283.
 - No API cost.
+
+## 2026-12-30 — second correction to the results of 2026-12-30-a: H.264 at rate factor 33 was left out
+- The header of `analyze_30a.py` promised rate factor 33 "whatever they show". The entry above and the paper gave rate factor 23 only. Mock review 2026-12-30e found this. All such promises in the analysis scripts were then compared with the log and the paper; this was the only one left whose result limits a claim.
+- Rate factor 33, restoring attacker (before -> after; U by YuNet). 29 px: 70 % blur 0.077 -> 0.081 (U 0.690), 7 blocks 0.077 -> 0.177 (0.795), 6 blocks 0.027 -> 0.085 (0.593). 96 px: 0.196 -> 0.234 (0.859), 0.025 -> 0.187 (0.028), 0.016 -> 0.122 (0.004).
+- So on 29 px faces two settings are useful under the cap after strong H.264, as far as 30-a went. The claim "no setting of the grid" holds for uncompressed frames.
+- Also not said in the paper: in the gallery of the 25 portal people alone (30-f), the linear head names 0.196, 0.139 and 0.099 of the frames under the three survivors of 30-e. The press photos absorb most first guesses.
+
+## 2026-12-30-h — free: H.264 completed, the setting nearest the bar, the portal people alone (mock review 2026-12-30e)
+Pre-registered before the run (analysis code `scripts/analyze_30h.py`; new options run end to end on synthetic data). No LLM jobs. Method `r30h`.
+- H.264 at rate factors 23 and 33 with the crop aligned on the box and three detectors, both sizes; ArcFace fine-tuned on frames at rate factor 33 for the two passing settings (29 px); clear faces at rate factor 33; the 85 % blur with padding 15, which decided primary 1 of 30-f without having been restored; the video survivors, three strong blurs at 80 px and the average head, restored, in the gallery of the 25 people alone.
+- **Primaries 1 to 3** exactly as in the header of `scripts/analyze_30h.py`, fixed with this entry. Known beforehand: the 30-a and 30-f numbers above.
+- Expected beforehand (written now so it cannot be fitted later): (1) open, near the bar; (2) over the cap; (3) over the cap for the two blurs, open for 5 blocks.

@@ -43,7 +43,7 @@ def test_target_shares_the_crop_of_the_anonymized_face():
             return ReIDEvaluator._align(frame, lmk)
 
     full = cv2.resize(np.random.default_rng(1).integers(0, 256, (12, 12, 3), dtype=np.uint8), (200, 200))
-    crop, target, _, found, lost = r.pair(T(), full, 0.5, None, lambda a, b: 1.0)
+    crop, target, _, found, lost, _ = r.pair(T(), full, 0.5, None, lambda a, b: 1.0)
     assert found and not lost and np.abs(crop.astype(int) - target).mean() < 8
 
 
