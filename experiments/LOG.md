@@ -912,3 +912,13 @@ Pre-registered before the run (analysis code `scripts/analyze_30h.py`; new optio
 - H.264 at rate factors 23 and 33 with the crop aligned on the box and three detectors, both sizes; ArcFace fine-tuned on frames at rate factor 33 for the two passing settings (29 px); clear faces at rate factor 33; the 85 % blur with padding 15, which decided primary 1 of 30-f without having been restored; the video survivors, three strong blurs at 80 px and the average head, restored, in the gallery of the 25 people alone.
 - **Primaries 1 to 3** exactly as in the header of `scripts/analyze_30h.py`, fixed with this entry. Known beforehand: the 30-a and 30-f numbers above.
 - Expected beforehand (written now so it cannot be fitted later): (1) open, near the bar; (2) over the cap; (3) over the cap for the two blurs, open for 5 blocks.
+
+## 2026-12-30 — results of 2026-12-30-h
+All jobs complete (28 files).
+- **Registered primary 1 (29 px, rate factor 33):** 70 % blur "useful under the cap after strong H.264" (U 0.689 by YuNet, strongest 0.0929, the fine-tuned ArcFace); 6 blocks "no claim" (U 0.593, 0.1083, restoring). The first is within sampling error of the bar (156 of 1,680). RetinaFace and Haar cascades find 0.114 / 0.114 and 0.002 / 0.249 of these faces, so it holds for YuNet alone.
+- **Registered primary 2: "over the cap" at both sizes.** 85 % blur, padding 15: 0.290 / 0.271 after restoration (linear head alone 0.134 / 0.122). The lowest rate in the grid with U >= 0.50 is now 0.148 / 0.130, both linear head only, so a floor.
+- **Registered primary 3: "among the 25 people alone the survivors are over the cap"** (0.287, 0.166, 0.260 for 110 %, 120 %, 5 blocks; chance 0.04; 0.059, 0.028, 0.041 in the full gallery).
+- Rate factor 23, aligned crop, before -> after: 96 px 0.271 -> 0.363, 0.137 -> 0.325, 0.083 -> 0.220 (70 %, 7, 6 blocks); 29 px 0.176 -> 0.196, 0.073 -> 0.305, 0.030 -> 0.169. Rate factor 33: 0.204 -> 0.247, 0.105 -> 0.303, 0.068 -> 0.207; 0.078 -> 0.079, 0.084 -> 0.184, 0.034 -> 0.108.
+- Clear faces at rate factor 33: 0.988 / 0.932. Average head among the 25 alone: at most 0.070 / 0.047.
+- Expectations: (1) near the bar as expected, (2) as expected, (3) over the cap for 5 blocks too.
+- No API cost.
