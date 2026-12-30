@@ -922,3 +922,10 @@ All jobs complete (28 files).
 - Clear faces at rate factor 33: 0.988 / 0.932. Average head among the 25 alone: at most 0.070 / 0.047.
 - Expectations: (1) near the bar as expected, (2) as expected, (3) over the cap for 5 blocks too.
 - No API cost.
+
+## 2026-12-30-i — free: aligned crops where the older crop decided a cap, and tracking and counting (mock review 2026-12-30f)
+Pre-registered before the run (analysis code `scripts/analyze_30i.py`; the new script and options were run on made-up video with stand-in detectors). No LLM jobs. Method `r30i`.
+- The fine-tuned ArcFace with the crop aligned on the box, H.264 rate factor 33, 29 px (70 % blur, 6 blocks); the three 5-block settings that counted as "at or below 10 %" with the older crop, restored with the aligned crop.
+- `eval_tracking.py`: face tracks (YuNet, RetinaFace) and person tracks (YOLOX-S) on the 12 full-frame sequences of ChokePoint P1E, every second frame, at 80 and 29 px, for clear faces, the average head, the black mask, two blurs and two pixelations. Tracker settings were fixed on made-up boxes and not on the data.
+- **Primaries 1 to 4** exactly as in the header of `scripts/analyze_30i.py`, fixed with this entry. Known beforehand: 9.3 % (primary 1, older crop); 7.4, 5.8 % at 96 px (older crop) and 12.1 / 12.4 % for 5 blocks with 15 px padding, aligned (primary 2); detection rates on single frames (primary 3); person boxes 62 % on WIDER FACE under the black mask (primary 4).
+- Expected beforehand (written now so it cannot be fitted later): (1) no claim, just above the cap; (2) over the cap at 96 px, open at 29 px; (3) keeps working for both detectors at 80 px; (4) holds at 80 px, because these people are seen nearly whole.

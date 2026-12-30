@@ -243,9 +243,11 @@ def main() -> None:
     print(f"{n} people, {len(people)} with a face found in both photos, {time.time() - t0:.0f}s", flush=True)
 
     key, _, opt = args.settings[args.part].partition("@")      # "@box": as in eval_restorer.py (run 2026-12-30-b)
-    assert opt in ("", "box", "v2", "v3", "h23", "h33")      # "@v2": a square of 2 x the face width around the box instead of the aligned crop (run 2026-12-30-c)
+    on_box = opt.endswith("box")                                # "@h33@box": both (run 2026-12-30-i)
+    opt = opt.removesuffix("box").removesuffix("@")
+    assert opt in ("", "v2", "v3", "h23", "h33") and not (on_box and opt[:1] == "v")      # "@v2": a square of 2 x the face width around the box instead of the aligned crop (run 2026-12-30-c)
     assert opt[:1] != "v" or args.reid_scale == 1.0             # the clear view is cut from the same frame
-    spec, on_box, crf = parse_key(key), opt == "box", int(opt[1:]) if opt[:1] == "h" else 0      # "@h33": H.264 as in eval_restorer.py (run 2026-12-30-h)
+    spec, crf = parse_key(key), int(opt[1:]) if opt[:1] == "h" else 0      # "@h33": H.264 as in eval_restorer.py (run 2026-12-30-h)
     crops, found = [], np.zeros(len(faces.items), bool)
     for i, (_, frame, box, _) in enumerate(faces.items):
         a = h264(faces.anonymize(frame, box, spec), crf)

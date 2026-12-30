@@ -252,6 +252,28 @@ case $M in
                     if [[ "$S" == "1" || "$S" == "1.0" ]]; then K="pixelate_r5_p15 gaussian_r110_p15 gaussian_r90_p15 pixelate_r9_p15"; else K="pixelate_r5_p15 pixelate_r9_p15"; fi
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --keys $K --detect-only --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json ;;
+  r30i)             # free (2026-12-30-i, mock review 2026-12-30f): aligned crops where the older crop decided a cap; tracking and counting; see scripts/analyze_30i.py
+                    ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
+                    if (( ONE && R == 9 )); then echo '{"method": "none", "results": []}' > $O/$TAG.json; exit 0; fi
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    L=/tmp/dl/lfw-funneled.tgz
+                    python -c "import av" 2>/dev/null || pip install -q av
+                    python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
+                    if (( R <= 6 )); then
+                      mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                      for f in groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                      Y=models/object_detection_yolox_2022nov.onnx; mkdir -p models
+                      [ -s $Y ] || curl -fL --retry 5 --retry-delay 10 -o $Y https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx
+                      K=(clear avghead_q25 blackbox_q25 gaussian_r70_p15 gaussian_r110_p8 pixelate_r5_p8 pixelate_r7_p8)
+                      python scripts/eval_tracking.py --data /tmp/cp --reid-scale $S --key ${K[$R]} --out $O/$TAG.json
+                    elif (( ONE || R == 9 )); then
+                      if (( ONE )); then X=(pixelate_r5_p0@box pixelate_r5_p8@box); else X=(- - pixelate_r5_p8@box); fi
+                      python scripts/eval_restorer.py --detectors --settings ${X[$((R - 7))]} --lfw $L --reid-scale $S --part 0 --max-minutes 140 --out $O/$TAG.json
+                    else
+                      python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
+                      python -c "import onnx2torch" 2>/dev/null || pip install -q --no-deps "onnx2torch==1.5.15"
+                      python scripts/eval_finetuned_arcface.py --settings gaussian_r70_p15@h33@box pixelate_r6_p8@h33@box --lfw $L --reid-scale $S --part $((R - 7)) --out $O/$TAG.json
+                    fi ;;
   r30h)             # free (2026-12-30-h, mock review 2026-12-30e): H.264 completed, the setting nearest the bar restored, the portal people alone; see scripts/analyze_30h.py
                     ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
                     # 0 nearest the bar; 1-7 H.264, restorer; 8-9 H.264, fine-tuned (29 px); 10-13 video
