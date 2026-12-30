@@ -38,8 +38,11 @@ def main(root="results"):
             full = {k: max([v] + [x["acc"] for (s, _), f in T.items() if s == k for x in f.values()]) for k, v in W.items()}
             a = full["avghead_q25"]
             print(f"PRIMARY 1 ({sc}): {a:.4f} ->", "what surrounds the mask stays under the cap" if a <= 0.10 else "what surrounds the mask names people above the cap" if a > 0.12 else "no claim")
-            b, c = W["bgonly_q60"], W["blackbox_q25"]
-            print(f"PRIMARY 2 ({sc}): {b:.4f} of {c:.4f} ->", "at least half of that is already reached from the background alone" if b >= c / 2 else "no claim")
+            if "bgonly_q60" not in W:                        # after the run: the job was cut off by the time limit before this control
+                print(f"PRIMARY 2 ({sc}): bgonly_q60 missing")
+            b, c = W.get("bgonly_q60", 0.0), W["blackbox_q25"]
+            if "bgonly_q60" in W:
+                print(f"PRIMARY 2 ({sc}): {b:.4f} of {c:.4f} ->", "at least half of that is already reached from the background alone" if b >= c / 2 else "no claim")
             d = W["avghead_q25"] - c
             print(f"PRIMARY 3 ({sc}): {d:+.4f} ->", "the drawn head does not change what the surroundings give away" if abs(d) <= 0.03 else "no claim")
         for i in (1, 2, 3):

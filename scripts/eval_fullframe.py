@@ -33,6 +33,7 @@ for _p in (str(REPO_ROOT / "src"), str(Path(__file__).resolve().parent)):
         sys.path.insert(0, _p)
 
 from eval_chokepoint import TARGET_SMALL, pick, read_stills, score  # noqa: E402
+from eval_scaled import pack  # noqa: E402
 
 WINDOW = 400
 
@@ -95,12 +96,18 @@ def main() -> None:
     ap.add_argument("--data", type=Path, required=True, help="folder with P1E, Still, groundtruth and P1E_S*.tar.xz")
     ap.add_argument("--lfw", type=Path, required=True)
     ap.add_argument("--reid-scale", type=float, default=1.0)
-    ap.add_argument("--keys", nargs="+", required=True)
+    ap.add_argument("--keys", nargs="+", default=[])
+    ap.add_argument("--grid", action="store_true", help="the strength grid of 24-a, aligned ArcFace only (2026-12-30-d)")
+    ap.add_argument("--runs", type=Path, nargs="+", default=[], help="the candidates of 20-b, aligned ArcFace only (2026-12-30-d)")
+    ap.add_argument("--part", type=int, default=0)
+    ap.add_argument("--parts", type=int, default=1)
     ap.add_argument("--restore", nargs="*", default=[])
     ap.add_argument("--max-minutes", type=float, default=150)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     t0 = time.time()
+    if bool(args.keys) + args.grid + bool(args.runs) != 1:
+        ap.error("give exactly one of --keys, --grid, --runs")
     import eval_restorer as er
     import extra_anonymizers as xa
     import recognizers as rec
@@ -172,27 +179,47 @@ def main() -> None:
     full, small = [v[g] for g in (0, 1) for v in full], [v[g] for g in (0, 1) for v in small]
     sf = [(stills[p], *T._detect(stills[p])) for p in people]
     ss = [prepare(stills[p], px) or prepare(stills[p], 2 * px) for p in people]
-    arc, res50 = rec.load("arcface"), load_resnet()
+    light = not args.keys
+    arc, res50 = rec.load("arcface"), None if light else load_resnet()
     V = 3
     nets = {"aligned": (arc, None), "arcface_v3": (arc, 112), "resnet50_v3": (res50, 224)}
+    if light:
+        nets = {"aligned": nets["aligned"]}
     cut = lambda x, s: T._align(x[0], x[2]) if s is None else xa.view(x[0], x[1], V, s)      # noqa: E731
     clear = {m: (e([cut(x, s) for x in sf]), e([cut(x, s) for x in full]).reshape(2, n, -1)) for m, (e, s) in nets.items()}
     print(f"{n} LFW people [{time.time() - t0:.0f}s]", flush=True)
     res = {"method": "fullframe", "reid_scale": args.reid_scale, "n_probes": len(items), "n_tracks": len(ids), "n_people": len(people), "n_lost": lost,
            "n_wanted": n_want, "sessions": sorted({s for s, *_ in got}), "native_face_px": native, "median_face_px": px, "n_distractors": n,
-           "probe_person": who.tolist(), "probe_track": track.tolist(), "complete": False, "results": []}
+           "sweep": "grid" if args.grid else "candidates" if args.runs else "", "probe_person": who.tolist(), "probe_track": track.tolist(), "complete": False, "results": []}
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
     def crop(a, box):
         d = T._detect(a)
         return (T._align(a, d[1]) if d else T._align(a, xa.box_landmarks(box))), bool(d) and _iou(d[0], box) >= 0.5, d is None
 
-    for key in args.keys:
-        spec = parse_key(key)
+    if args.keys:
+        todo = [(parse_key(k), []) for k in args.keys]
+    elif args.grid:
+        from eval_scaled import strength_grid
+        todo = strength_grid()
+    else:
+        from eval_attackers import settings
+        from eval_chokepoint import extra_settings
+        todo = settings(args.runs, args.reid_scale)
+        todo += extra_settings(60, 2020, {s.key for s, _ in todo})
+    res["n_settings_total"] = len(todo)
+    todo = todo[args.part::args.parts]
+    if light and todo[0][0].method != "clear":
+        todo = [(parse_key("clear"), [])] + todo
+    for spec, searches in todo:
+        key = args.keys[len(res["results"])] if args.keys else spec.key
+        if (time.time() - t0) / 60 > args.max_minutes:
+            print("time limit, stopping", flush=True)
+            break
         A = {"p": [T.anonymize(x[0], x[1], spec) for x in items], "s": [T.anonymize(x[0], x[1], spec) for x in ss], "l": [T.anonymize(x[0], x[1], spec) for x in small]}
         box = {"p": [x[1] for x in items], "s": [x[1] for x in ss], "l": [x[1] for x in small]}
         C = {g: [crop(a, b) for a, b in zip(A[g], box[g])] for g in A}
-        r = {"key": key, "utility": float(np.mean([c[1] for c in C["p"]])), "fallback": float(np.mean([c[2] for c in C["p"]])), "attack": {}}
+        r = {"key": key, "utility": float(np.mean([c[1] for c in C["p"]])), "fallback": float(np.mean([c[2] for c in C["p"]])), "det": pack([c[1] for c in C["p"]]), "searches": searches, "attack": {}}
         for m, (e, s) in nets.items():
             Z = {g: [c[0] for c in C[g]] if s is None else [xa.view(a, b, V, s) for a, b in zip(A[g], box[g])] for g in A}
             r["attack"][m] = score(e(Z["p"]), who, track, clear[m][0], e(Z["s"]), clear[m][1], e(Z["l"]).reshape(2, n, -1), folds)
@@ -209,7 +236,8 @@ def main() -> None:
             r["attack"]["restored"] = score(arc(Z["p"]), who, track, clear["aligned"][0], arc(Z["s"]), clear["aligned"][1], arc(Z["l"]).reshape(2, n, -1), folds)
             r["restorer_train"] = info
         res["results"].append(r)
-        res["complete"] = len(res["results"]) == len(args.keys)
+        r["recognizers"] = {"arcface": r["attack"]["aligned"]}
+        res["complete"] = len(res["results"]) == len(todo)
         args.out.write_text(json.dumps(res))
         print(key, f"U {r['utility']:.3f}", {m: {u: {a: round(x["acc"], 3) for a, x in w.items()} for u, w in v.items()} for m, v in r["attack"].items()}, f"[{time.time() - t0:.0f}s]", flush=True)
 

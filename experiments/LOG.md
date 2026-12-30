@@ -827,3 +827,21 @@ Pre-registered before the run (analysis code `scripts/analyze_30c.py`; unit test
 - **eval_fullframe:** the frames of 24-a cut from the full colour frames of all sequences whose archives download, 400 px windows. A probe counts if YuNet's face contains the annotated eyes.
 - **Primaries 1 to 5** exactly as in the header of `scripts/analyze_30c.py`, fixed with this entry.
 - Expected beforehand (written now so it cannot be fitted later): (1) above the cap, because LFW often has two photos of a person from one event; (2) yes; (3) yes; (4) useful, since the still and the video share no clothes or background with the gallery; (5) open.
+
+## 2026-12-30 — results of 2026-12-30-c (`scripts/analyze_30c.py`)
+- All video and fine-tuning jobs complete. The two eval_context jobs were cut off by the 180-minute limit after 6 of 8 settings; the two controls (blackbox_q60, bgonly_q60) are missing and run again in 30-d. The analysis script was changed after the run only to print without them.
+- **Registered primary 1:** 96 px: no claim (avghead_q25 0.104, ResNet-50 on 3 face widths; fine-tuned ArcFace 0.087 on 2 and 0.094 on 3 widths). 29 px: "what surrounds the mask stays under the cap" (0.089).
+- **Registered primary 2:** not evaluable, control missing.
+- **Registered primary 3, both sizes: "the drawn head does not change what the surroundings give away"** (+0.002 / +0.002).
+- **Registered primary 4, both sizes: avghead_q25 is NOT useful under the cap on full frames.** U 1.000, but the view of 3 face widths names 0.210 (native, 95 % interval over the 25 people 0.13 to 0.30) and 0.177 (29 px, 0.11 to 0.25) of the frames; on the aligned face crop 0.003 / 0.002. The black mask over the same region: 0.219 / 0.202. The solid mask with 15 px: 0.279 / 0.207. This is what every mask leaves, not a property of the drawn head.
+- **Registered primary 5, both sizes: "the blur keeps faces detectable once the surroundings are there".** 70 % blur: U 0.952 / 0.991 on full frames against 0.042 / 0.037 on the crops of the same frames. **The collapse of detectability on video reported since 17-c is an effect of the data set's 96 x 96 crops and not of the camera.** Restored: 0.564 / 0.449 of frames, 0.807 / 0.660 of tracks.
+- The share of real pixels in the aligned crop is 0.0 for avghead_q25 and blackbox_q25 and 0.10 (96 px) for the solid mask, so the face-crop rates of 30-b for the 25 % margins follow from the construction.
+- Expected (4) was wrong: the still and the video share more than the face (hair, build, perhaps clothes).
+- No API cost.
+
+## 2026-12-30-d — free: the video tests again, on full frames
+Pre-registered before the run (analysis code `scripts/analyze_30d.py`; the sweep mode of `eval_fullframe.py` run end to end on synthetic data). No LLM jobs. Method `r30d`.
+- Why: primary 5 of 30-c. Every statement about video that rests on the 96 x 96 crops has to be tested again: 17-c (order of the settings), 20-b (tuning on the camera), 24-a (cap on video), and the detectability of the settings tuned on LFW.
+- **candidates:** the audit grid, the best configurations of 16-a and 18-a and the 60 random settings of 20-b, in 8 parts. **grid:** the 72 strengths of 21-b, in 5 parts. ArcFace, aligned crop, plain and linear head. **controls:** bgonly_q60 and blackbox_q60 of 30-c.
+- **Primaries 1 to 5** exactly as in the header of `scripts/analyze_30d.py`, fixed with this entry. For primary 1 the result of one such setting (70 % blur) is known from 30-c.
+- Expected beforehand (written now so it cannot be fitted later): (1) they keep faces detectable; (2) carries over at 29 px, open at native size; (3) no clear advantage any more; (4) more than on the crops, open against 0.50; (5) yes.
