@@ -765,3 +765,14 @@ Pre-registered before the run (analysis code `scripts/analyze_29f.py`, unit test
 - **Primaries 1 to 5** exactly as in the header of `scripts/analyze_29f.py`, fixed with this entry.
 - Reported whatever they show: everything else listed there.
 - Expected beforehand (written now so it cannot be fitted later): (1) smaller gain than without compression, still above +0.05; (2) no rescue at quality 75, open at 50; (3) most of the gain stays; (4) above 0.10 at 96 px, open at 29 px; (5) smaller than on photos because the training photos are another domain, open.
+
+## 2026-12-29 — results of 2026-12-29-f (`scripts/analyze_29f.py`)
+- All working jobs complete (32 restorer_opts, 8 chokepoint_restore; the other parts are empty by design).
+- **Registered primary 1, both sizes: "restoring still strengthens the attacker after compression".** Quality 75: +0.126 (96 px), +0.110 (29 px). At quality 50 the 70 % blur at 29 px gains almost nothing (0.160 -> 0.167).
+- **Registered primary 2 (29 px): no claim.** pixelate_r6_p8 at quality 50: U 0.608, 0.117 after restoration, between the bars.
+- **Registered primary 3: "the gain comes from restoring, not from more people".** +0.209 over the linear head with 4,069 people added.
+- **Registered primary 4, both sizes: the deface default stays under the cap** after restoration (0.051 / 0.042).
+- **Registered primary 5, both sizes: "restoring strengthens the attacker on this video too".** +0.169 (native), +0.114 (29 px). Solid mask 0.000.
+- Reported: seeds within 1.6 points; pixelate_r4_p0 at 29 px 0.067 with U 0.455; gaussian_r100_p8 0.154 / 0.123; DP-Pix 0.027 / 0.006.
+- Expected (4) was wrong at 96 px: deface did not pass 0.10. The rest came out as expected.
+- No API cost.
