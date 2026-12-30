@@ -895,3 +895,8 @@ Pre-registered before the run (analysis code `scripts/analyze_30f.py`; new optio
 
 ## 2026-12-30-g — free: the six settings missing in 30-f
 Same script, same rule (primary 1 of 30-f). No new hypothesis.
+
+## 2026-12-30 — results of 2026-12-30-g, and primary 1 of 2026-12-30-f
+- Both jobs complete; all 72 settings now have three detectors at both sizes.
+- **Registered primary 1 of 30-f, both sizes, all three detectors: "no setting of the grid is useful under the cap for this detector".** Settings with U >= 0.50: 29 / 11 / 37 (96 px; YuNet / RetinaFace / Haar) and 49 / 7 / 14 (29 px). Lowest strongest-attack rate among them: 0.134 / 0.316 / 0.165 and 0.122 / 0.393 / 0.283.
+- No API cost.
