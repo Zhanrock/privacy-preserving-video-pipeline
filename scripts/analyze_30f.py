@@ -30,7 +30,7 @@ def frac(h, n):
 
 def main(root="results"):
     for sc in ("1", "0.3"):
-        F = [json.load(open(f)) for f in glob.glob(f"{root}/2026-12-30-f/r30f_x{sc}_r*.json")]
+        F = [json.load(open(f)) for f in glob.glob(f"{root}/2026-12-30-f/r30f_x{sc}_r*.json") + glob.glob(f"{root}/2026-12-30-g/r30g_x{sc}_r*.json")]    # -g: six settings cut off in -f
         G = {r["key"]: best(r["recognizers"]["arcface"]) for f in glob.glob(f"{root}/2026-12-21-b/scaled_grid_x{sc}_r*.json") for r in json.load(open(f))["results"]}
         G = {k: v for k, v in G.items() if k[:4] in ("gaus", "pixe")}
         R = {}

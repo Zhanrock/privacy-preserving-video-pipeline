@@ -882,3 +882,16 @@ Pre-registered before the run (analysis code `scripts/analyze_30f.py`; new optio
 - **Galleries:** accuracy among the 25 portal people alone, and how often the first guess is any portal person.
 - **Primaries 1 to 4** exactly as in the header of `scripts/analyze_30f.py`, fixed with this entry. Known beforehand: the two settings above.
 - Expected beforehand (written now so it cannot be fitted later): (1) no useful setting at 96 px for YuNet and RetinaFace, open for Haar, none at 29 px; (2) yes; (3) open; (4) open.
+
+## 2026-12-30 — results of 2026-12-30-f (`scripts/analyze_30f.py`)
+- All 54 jobs finished. The detector pass stopped at its time limit before six settings (96 px: pixelate_r5_p15, gaussian_r110_p15, gaussian_r90_p15, pixelate_r9_p15; 29 px: pixelate_r5_p15, pixelate_r9_p15), so **primary 1 is not evaluated yet**; run 2026-12-30-g adds them under the same rule.
+- Every grid setting that the linear head leaves at 10 % or less has now been restored (33 at 96 px, 29 at 29 px). At or below 10 % remain: 96 px: 5 blocks pads 0 and 8, 4 blocks pad 15, at most 0.30 detectable by any detector; 29 px: 4 blocks pads 8 and 15, 5 blocks pad 8, 120 % blur pad 8, at most 0.42 (YuNet) and 0.11 (others).
+- **Registered primary 2 (full video frames, average head):** native size "accepted by all three detectors" (1.000 / 1.000 / 0.946; clear faces 1.000 / 1.000 / 0.943). 29 px: no claim (1.000 / 1.000 / 0.781).
+- **Registered primary 3 (29 px, the three survivors): "for none"** do all three detectors find half of the faces. RetinaFace 0.201, 0.083, 0.003; Haar 0.013, 0.008, 0.120.
+- **Registered primary 4: "they also hold against the fine-tuned ArcFace"** (0.044, 0.036, 0.018).
+- Galleries (average head, ResNet-50 on 3 face widths): full gallery 0.153 / 0.113 with the head fitted on all LFW people, 25 portal people alone 0.396 / 0.361 (chance 0.04), black mask of the same size 0.377 / 0.333. First guess is a portal person in 0.31 / 0.24 of the frames.
+- The equal Haar counts for the 70 % blur and 7 blocks (2,075 of 3,360) are a coincidence: the two agree on 71 % of the photos.
+- No API cost.
+
+## 2026-12-30-g — free: the six settings missing in 30-f
+Same script, same rule (primary 1 of 30-f). No new hypothesis.

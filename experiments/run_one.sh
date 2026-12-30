@@ -248,6 +248,10 @@ case $M in
                       else case $R in 4) FT=gaussian_r110_p8;; 5) FT=gaussian_r120_p8;; 6) FT=pixelate_r5_p8;; esac
                         python scripts/eval_fullframe.py --data /tmp/cp --lfw $L --reid-scale $S --detectors --keys $Q --finetune-keys $FT --out $O/$TAG.json; fi
                     else python scripts/eval_restorer.py --settings ${K[$N]}@box --lfw $L --reid-scale $S --part 0 --out $O/$TAG.json; fi ;;
+  r30g)             # free (2026-12-30-g): the six grid settings whose detector pass 30-f cut off by its time limit
+                    if [[ "$S" == "1" || "$S" == "1.0" ]]; then K="pixelate_r5_p15 gaussian_r110_p15 gaussian_r90_p15 pixelate_r9_p15"; else K="pixelate_r5_p15 pixelate_r9_p15"; fi
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/eval_scaled.py --keys $K --detect-only --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json ;;
   restorer_opts)    # free (2026-12-29-f): the restoring attacker after compression, with other seeds, with the linear head's own people, on published defaults
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_restorer.py --settings gaussian_r70_p15@j75 pixelate_r7_p8@j75 pixelate_r6_p8@j75 gaussian_r70_p15@j50 pixelate_r7_p8@j50 pixelate_r6_p8@j50 \
