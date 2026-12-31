@@ -56,6 +56,8 @@ class ExtraSpec:
 
     @property
     def key(self) -> str:
+        if self.method == "dp2face":
+            return "dp2face"
         if self.method in ("avghead", "blackbox", "bgonly"):
             return f"{self.method}_q{self.strength:g}"
         if self.method == "avgface":
@@ -239,9 +241,20 @@ def view(im, box, k, size):
     return cv2.resize(im, (size, size), interpolation=cv2.INTER_AREA if im.shape[1] > size else cv2.INTER_LINEAR)
 
 
+def person_view(im, box):
+    """Head and body: 2.5 face widths wide, from half a face width above the box down to 5 face widths, cut at the frame."""
+    x, y, w, h = box
+    x0, y0 = int(round(x + w / 2 - 1.25 * w)), int(round(y - 0.5 * w))
+    return im[max(y0, 0):max(y0 + int(round(5 * w)), 2), max(x0, 0):max(x0 + int(round(2.5 * w)), 2)]
+
+
 def anonymize(frame, box, spec: ExtraSpec):
     if spec.method in ("avghead", "blackbox", "bgonly"):
         return region_mask(frame, box, spec)
+    if spec.method == "dp2face":                     # published generative anonymizer (run 2026-12-31-a)
+        from third_party import dp2face
+
+        return dp2face(frame, box)
     if spec.method == "avgface":
         return average_face_mask(frame, box, spec)
     if spec.method == "opacity":

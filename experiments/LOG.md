@@ -945,3 +945,10 @@ All jobs complete (20 files, one of them empty by design); 12 sequences, 299 pas
 - Also promised, rate factor 33, 29 px, fine-tuned (aligned) or restoring: 0.142 (70 % blur), 0.144 (6 blocks).
 - Wide view per track (30-c, 30-e): average head 0.267 / 0.223, black mask 0.293 / 0.238.
 - The scene holds 0.47 annotated people per used frame (6,668 in 14,241), so tracking among several people is not tested.
+
+## 2026-12-31-a — free: published models as attackers and as an anonymizer (mock review 2026-12-30h)
+Pre-registered before the run (analysis code `scripts/analyze_31a.py`; the new scripts were run on made-up images, OSNet and DeepPrivacy2 with random weights). No LLM jobs. Method `r31a`.
+- Until now every attack network was a face recognizer, an ImageNet network or ours, and no learned anonymizer was tested. Three published models, used as their authors ship them, at pinned commits (`scripts/fetch_third_party.sh`): OSNet and OSNet-AIN trained on MSMT17 (person re-identification), GFPGAN v1.4 (blind face restoration), DeepPrivacy2 with its FDF256 face generator at the command-line default (truncation 0). Their code and weights are not copied into this repository. Weight files are loaded only if they hold nothing but tensors. The job has neither the API key nor git credentials.
+- OSNet on ChokePoint: probe = a track, gallery = the clear tracks of all 25 people in the other sequences of the same day. This is a stronger adversary than a still photo: he holds other footage with the same clothes.
+- **Primaries 1 to 5** exactly as in the header of `scripts/analyze_31a.py`, fixed with this entry. Known beforehand: the wide-view rates of ArcFace and ResNet-50 (30-c), our restorer's 52.5 and 47.5 % (30-a), tracking under the average head (30-i). Nothing is known about the three models on these data.
+- Expected beforehand (written now so it cannot be fitted later): (1) does not hide, at both sizes; (2) no difference; (3) the published restorer is weaker, because the blur is far outside what it was trained on; (4) useful under the cap at 96 px, open at 29 px; (5) keeps working.

@@ -252,6 +252,31 @@ case $M in
                     if [[ "$S" == "1" || "$S" == "1.0" ]]; then K="pixelate_r5_p15 gaussian_r110_p15 gaussian_r90_p15 pixelate_r9_p15"; else K="pixelate_r5_p15 pixelate_r9_p15"; fi
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --keys $K --detect-only --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json ;;
+  r31a)             # free (2026-12-31-a, mock review 2026-12-30h): published models: OSNet on what the mask leaves, GFPGAN as the restorer, DeepPrivacy2 as an anonymizer; see scripts/analyze_31a.py
+                    # third-party code runs in this job: it gets neither the API key nor the checkout's git credentials
+                    unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
+                    git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    L=/tmp/dl/lfw-funneled.tgz
+                    python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
+                    python -c "import resize_right, easydict, tqdm" 2>/dev/null || pip install -q --no-deps resize-right easydict tqdm
+                    CP() { mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files; for f in "$@"; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -sS -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done; }
+                    case $R in
+                      0) bash scripts/fetch_third_party.sh osnet; CP P1E groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4
+                         python scripts/eval_person_reid.py --data /tmp/cp --lfw $L --reid-scale $S --keys clear avghead_q25 blackbox_q25 blackbox_q60 bgonly_q60 gaussian_r70_p15 --out $O/$TAG.json ;;
+                      1) bash scripts/fetch_third_party.sh osnet dp2; CP P1E groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4
+                         python scripts/eval_person_reid.py --data /tmp/cp --lfw $L --reid-scale $S --keys clear dp2face --out $O/$TAG.json ;;
+                      2|3|4|5) bash scripts/fetch_third_party.sh gfpgan; K=(gaussian_r70_p15 gaussian_r50_p8 gaussian_r85_p15 pixelate_r7_p8)
+                         python scripts/eval_published_restorer.py --lfw $L --reid-scale $S --key ${K[$((R - 2))]} --out $O/$TAG.json ;;
+                      6) bash scripts/fetch_third_party.sh dp2
+                         python scripts/eval_restorer.py --detectors --settings dp2face@box --lfw $L --reid-scale $S --part 0 --max-minutes 160 --out $O/$TAG.json ;;
+                      7) bash scripts/fetch_third_party.sh dp2
+                         python scripts/eval_context.py --keys dp2face --lfw $L --reid-scale $S --out $O/$TAG.json ;;
+                      8|9) bash scripts/fetch_third_party.sh dp2; CP groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4
+                         Y=models/object_detection_yolox_2022nov.onnx; mkdir -p models
+                         [ -s $Y ] || curl -fL --retry 5 --retry-delay 10 -o $Y https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx
+                         python scripts/eval_tracking.py --data /tmp/cp --reid-scale $S --key dp2face --part $((R - 8)) --parts 2 --max-minutes 160 --out $O/$TAG.json ;;
+                    esac ;;
   r30i)             # free (2026-12-30-i, mock review 2026-12-30f): aligned crops where the older crop decided a cap; tracking and counting; see scripts/analyze_30i.py
                     ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
                     if (( ONE && R == 9 )); then echo '{"method": "none", "results": []}' > $O/$TAG.json; exit 0; fi

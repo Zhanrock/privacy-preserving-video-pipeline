@@ -101,6 +101,8 @@ def main() -> None:
     ap.add_argument("--data", type=Path, required=True, help="folder with groundtruth and P1E_S*.tar.xz")
     ap.add_argument("--reid-scale", type=float, default=1.0)
     ap.add_argument("--key", required=True)
+    ap.add_argument("--part", type=int, default=0)
+    ap.add_argument("--parts", type=int, default=1, help="every parts-th sequence (run 2026-12-31-a)")
     ap.add_argument("--max-minutes", type=float, default=150)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -139,7 +141,9 @@ def main() -> None:
     res = {"method": "tracking", "key": args.key, "reid_scale": args.reid_scale, "stride": STRIDE, "complete": False, "sequences": {}}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     late = False
-    for seq, ims in sequences(sorted(args.data.glob("P1E_S*.tar.xz"))):
+    for i, (seq, ims) in enumerate(sequences(sorted(args.data.glob("P1E_S*.tar.xz")))):
+        if i % args.parts != args.part:
+            continue
         E = {(n // STRIDE, p): (x * f, y * f) for (_, n, p), (x, y) in eyes(args.data / "groundtruth.tar.xz", {seq}).items() if n % STRIDE == 0}
         found, n_faces = {c: [] for c in consumers}, 0
         used = set()

@@ -51,6 +51,10 @@ def parse_key(key: str):
 
     if key in ("clear", "solid"):
         return AnonSpec(key)
+    if key == "dp2face":                       # DeepPrivacy2's face generator (run 2026-12-31-a)
+        from extra_anonymizers import ExtraSpec
+
+        return ExtraSpec("dp2face", 0, "relative", 0)
     m = re.fullmatch(r"(solid|avgface)_p(\d+)", key)
     if m:
         from extra_anonymizers import ExtraSpec
