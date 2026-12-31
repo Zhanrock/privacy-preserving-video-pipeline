@@ -995,3 +995,4 @@ Same settings and rules as 31-a (primaries 4 at 96 px and 5). Only the speed cha
 
 ## 2026-12-31-f — free: the DeepPrivacy2 face attacks again
 Same settings and rules as 31-a (primary 4 at 96 px) and 31-e (its primary). Only the way the faces are made changes: four separate programs write them to disk and the attack starts when all are there. On made-up data the results equal those of the old path. Registered while the 31-e jobs that use the old path still ran; if one of them finishes after all, both results are reported.
+- **Control added before the run started (mock review 2026-12-31, R1 Q1):** why does OSNet-AIN name more people under the average head than under a black box (31-a, primary 2)? Same box in the mean colour of the average head (`flatbox_q25`), nothing drawn. Primary in the header of `scripts/analyze_31f.py`. Expected beforehand: the flat box lies near the average head, because black is what the network has never seen on a person.

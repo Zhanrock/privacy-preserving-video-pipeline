@@ -58,7 +58,7 @@ class ExtraSpec:
     def key(self) -> str:
         if self.method == "dp2face":
             return "dp2face" + (f"_q{self.strength:.0f}" if self.strength else "")
-        if self.method in ("avghead", "blackbox", "bgonly"):
+        if self.method in ("avghead", "blackbox", "bgonly", "flatbox"):
             return f"{self.method}_q{self.strength:g}"
         if self.method == "avgface":
             return f"avgface_p{self.padding}"
@@ -212,6 +212,8 @@ def region_mask(frame, box, spec: ExtraSpec, path=None):
     M = int(round(MARGIN * w))
     wide = cv2.resize(wide, (w + 2 * M, h + 2 * M), interpolation=cv2.INTER_AREA if w + 2 * M < wide.shape[1] else cv2.INTER_LINEAR)
     out[b:d, a:c] = wide[b - y + M:d - y + M, a - x + M:c - x + M]
+    if spec.method == "flatbox":                     # control (run 2026-12-31-f): the average head without the head, one mean colour
+        out[b:d, a:c] = np.round(out[b:d, a:c].reshape(-1, 3).mean(0)).astype(np.uint8)
     return out
 
 
@@ -249,7 +251,7 @@ def person_view(im, box):
 
 
 def anonymize(frame, box, spec: ExtraSpec):
-    if spec.method in ("avghead", "blackbox", "bgonly"):
+    if spec.method in ("avghead", "blackbox", "bgonly", "flatbox"):
         return region_mask(frame, box, spec)
     if spec.method == "dp2face":                     # published generative anonymizer (run 2026-12-31-a)
         from third_party import dp2face

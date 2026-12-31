@@ -274,6 +274,12 @@ case $M in
   r31f)             # free (2026-12-31-f): the face attacks on DeepPrivacy2 whose worker processes hung in 31-d and 31-e; the faces are made by four separate programs
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
                     git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
+                    if (( R == 2 )); then
+                      bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh; python scripts/make_average_face.py --lfw /tmp/dl/lfw-funneled.tgz --out /tmp/average_face.png
+                      bash scripts/fetch_third_party.sh osnet; mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                      for f in P1E groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -sS -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                      python scripts/eval_person_reid.py --data /tmp/cp --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --keys avghead_q25 blackbox_q25 flatbox_q25 --out $O/$TAG.json; exit $?
+                    fi
                     KEY=dp2face_q25; (( R == 1 )) && KEY=dp2face
                     if [[ "$S" == "0.3" ]] && (( R == 1 )); then echo '{"method": "none"}' > $O/$TAG.json; exit 0; fi
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
