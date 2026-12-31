@@ -982,3 +982,9 @@ Same settings and rules as 31-a (primaries 4 at 96 px and 5). Only the speed cha
 31-d had not started when this was written; its three pieces run here unchanged (repeats 0 and 1). New: DeepPrivacy2 on a face box grown by 25 % of the face width (`dp2face_q25`), the margin at which our average head left nothing.
 - **Primary** in the header of `scripts/analyze_31e.py`, fixed with this entry. Known beforehand: DeepPrivacy2 without a margin at 29 px (0.230); the average head without a margin (0.139 / 0.066 for the linear head), so DeepPrivacy2 leaks more than a fixed picture over the same box.
 - Expected beforehand: useful under the cap with the margin at both sizes.
+- **Change before any job of 31-e started.** The scheduled runner had picked up 31-d after all, so 31-d runs its three pieces and 31-e does not repeat them. 31-e takes instead the two 29 px GFPGAN jobs that failed in 31-c. The primary is untouched.
+
+## 2026-12-31 — results of 2026-12-31-c (`scripts/analyze_31c.py`)
+- Primary: after GFPGAN 98.7 % of clear 96 px faces are still named (98.8 % before) -> **"the restorer is used correctly, and the blurs of 31-a are outside its range"**. Clear 29 px faces: 95.0 % (98.3 %).
+- 96 px, plain comparison, before / after: 20 % blur 98.3 / 88.1 %, 30 % blur 93.6 / 51.6 %. It takes identity away from light blur too.
+- The 20 and 30 % blurs at 29 px failed: the job lacked the average landmarks that are needed where no face is found. They run again in 31-e.

@@ -252,7 +252,7 @@ case $M in
                     if [[ "$S" == "1" || "$S" == "1.0" ]]; then K="pixelate_r5_p15 gaussian_r110_p15 gaussian_r90_p15 pixelate_r9_p15"; else K="pixelate_r5_p15 pixelate_r9_p15"; fi
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --keys $K --detect-only --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json ;;
-  r31d|r31e)        # free (2026-12-31-d, -e): the three DeepPrivacy2 pieces that the time limit cut in 31-b; -e adds a margin of 25 % (see scripts/analyze_31e.py)
+  r31d)             # free (2026-12-31-d): the three DeepPrivacy2 pieces that the time limit cut in 31-b
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
                     git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
                     ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
@@ -261,11 +261,7 @@ case $M in
                     python -c "import resize_right, easydict, tqdm" 2>/dev/null || pip install -q --no-deps resize-right easydict tqdm
                     python -c "import pkg_resources, torch.utils.cpp_extension" 2>/dev/null || pip install -q "setuptools<80"
                     bash scripts/fetch_third_party.sh dp2
-                    if (( R == 2 || R == 3 )); then
-                      python scripts/make_average_face.py --lfw /tmp/dl/lfw-funneled.tgz --out /tmp/average_face.png
-                      if (( R == 2 )); then python -W ignore scripts/eval_restorer.py --detectors --settings dp2face_q25@box --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --max-minutes 165 --out $O/$TAG.json
-                      else python -W ignore scripts/eval_context.py --keys dp2face_q25 --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --out $O/$TAG.json; fi
-                    elif (( R == 0 )); then
+                    if (( R == 0 )); then
                       python scripts/make_average_face.py --lfw /tmp/dl/lfw-funneled.tgz --out /tmp/average_face.png
                       python -W ignore scripts/eval_restorer.py --detectors --settings dp2face@box --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --max-minutes 165 --out $O/$TAG.json
                     else
@@ -275,6 +271,21 @@ case $M in
                       [ -s $Y ] || curl -fL --retry 5 --retry-delay 10 -o $Y https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx
                       python -W ignore scripts/eval_tracking.py --data /tmp/cp --reid-scale $S --key dp2face --part $((ONE ? 10 : 11)) --parts 12 --max-minutes 160 --out $O/$TAG.json
                     fi ;;
+  r31e)             # free (2026-12-31-e): DeepPrivacy2 on a face box with a margin of 25 % (R 0, 1), and the two GFPGAN jobs that failed in 31-c (R 2, 3); see scripts/analyze_31e.py
+                    unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
+                    git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
+                    if [[ "$S" == "1" || "$S" == "1.0" ]] && (( R >= 2 )); then echo '{"method": "none"}' > $O/$TAG.json; exit 0; fi
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/make_average_face.py --lfw /tmp/dl/lfw-funneled.tgz --out /tmp/average_face.png
+                    if (( R >= 2 )); then
+                      bash scripts/fetch_third_party.sh gfpgan; K=(x x gaussian_r20_p8 gaussian_r30_p8)
+                      python scripts/eval_published_restorer.py --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --key ${K[$R]} --out $O/$TAG.json; exit $?
+                    fi
+                    python -c "import resize_right, easydict, tqdm" 2>/dev/null || pip install -q --no-deps resize-right easydict tqdm
+                    python -c "import pkg_resources, torch.utils.cpp_extension" 2>/dev/null || pip install -q "setuptools<80"
+                    bash scripts/fetch_third_party.sh dp2
+                    if (( R == 0 )); then python -W ignore scripts/eval_restorer.py --detectors --settings dp2face_q25@box --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --max-minutes 165 --out $O/$TAG.json
+                    else python -W ignore scripts/eval_context.py --keys dp2face_q25 --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --out $O/$TAG.json; fi ;;
   r31c)             # free (2026-12-31-c): does GFPGAN keep identity on faces it was made for? See scripts/analyze_31c.py
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
                     git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true

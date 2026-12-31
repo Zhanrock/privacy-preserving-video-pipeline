@@ -15,7 +15,7 @@ from analyze_31a import strongest
 
 def main(root="results"):
     for sc in ("1", "0.3"):
-        for f in sorted(glob.glob(f"{root}/2026-12-31-[be]/r31[be]_x{sc}_r*.json")):
+        for f in sorted(glob.glob(f"{root}/2026-12-31-[bde]/r31[bde]_x{sc}_r*.json")):
             x = json.load(open(f))
             if x.get("method") == "restorer" and "job" in x:
                 a = max(strongest(x["unrestored"]), strongest(x["restored"]))

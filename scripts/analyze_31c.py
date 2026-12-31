@@ -15,8 +15,10 @@ from eval_scaled import unpack
 
 def main(root="results"):
     for sc in ("1", "0.3"):
-        for f in sorted(glob.glob(f"{root}/2026-12-31-c/r31c_x{sc}_r*.json")):
+        for f in sorted(glob.glob(f"{root}/2026-12-31-[ce]/r31[ce]_x{sc}_r*.json")):
             x = json.load(open(f))
+            if x.get("method") in ("none", "restorer", "context"):
+                continue
             before = unpack(x["unrestored"]["raw_clear_half"]["hits"][0], x["n_people"]).mean()
             after = x["one_way"]["raw_clear_half"]["acc"]
             print(sc, x["setting"], f"one way: before {before:.4f} after {after:.4f}", {k: {a: round(y["acc"], 4) for a, y in x[k].items()} for k in ("unrestored", "restored") if k in x})
