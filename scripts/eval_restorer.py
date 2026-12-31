@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import pickle
 import sys
 import tempfile
 import time
@@ -289,6 +290,8 @@ def main() -> None:
     ap.add_argument("--settings", nargs="+", default=list(SETTINGS))
     ap.add_argument("--detectors", action="store_true", help="also re-detection by RetinaFace and Haar on the test frames (2026-12-30-h)")
     ap.add_argument("--max-minutes", type=float, default=150)
+    ap.add_argument("--shards", type=Path, help="folder with the anonymized crops prepared by --shard")
+    ap.add_argument("--shard", type=int, nargs=2, metavar=("K", "N"), help="only prepare every N-th person from K on, into --shards")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     t0 = time.time()
@@ -318,36 +321,31 @@ def main() -> None:
         return p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou, opt["jpeg"], opt["h264"], opt["box"]) for f in sorted(p.glob("*.jpg"))]
 
     def load(folder):
-        if getattr(spec, "method", "") == "dp2face":            # about 1.4 s a face: four processes of one thread each (run 2026-12-31-d)
-            import multiprocessing as mp
-
-            import torch
-
-            def work(jobs, out):
-                nonlocal T
-                cv2.setNumThreads(1)
-                torch.set_num_threads(1)
-                others = getattr(T, "others", None)
-                T = Tools()
-                if others:                                       # own sessions: thread pools do not survive a fork
-                    from privacy_pipeline.anonymizer.detectors import create_face_detector
-                    T.others = {d: create_face_detector(d, padding=0) for d in others}
-                for i, p in iter(jobs.get, None):
-                    out.put((i, one(p)))
-
-            folders, ctx = sorted(folder.iterdir()), mp.get_context("fork")
-            jobs, out = ctx.Queue(), ctx.Queue()
-            for x in enumerate(folders):
-                jobs.put(x)
-            procs = [ctx.Process(target=work, args=(jobs, out), daemon=True) for _ in range(4)]
-            for q in procs:
-                jobs.put(None)
-            for q in procs:
-                q.start()
-            got = dict(out.get(timeout=1800) for _ in folders)
-            yield from (got[i] for i in range(len(folders)))
+        folders = sorted(folder.iterdir())
+        if not args.shards:
+            yield from (one(p) for p in folders)
             return
-        yield from (one(p) for p in sorted(folder.iterdir()))
+        got = {}                                                 # slow anonymizers (DeepPrivacy2) are run beforehand by separate programs (run 2026-12-31-f)
+        for f in sorted(args.shards.glob(f"{folder.name}_*.pkl")):
+            got.update(pickle.loads(f.read_bytes()))             # written by this script in the same job
+        assert set(got) == {p.name for p in folders}, f"{len(got)} of {len(folders)} people prepared"
+        yield from ((p.name, got.pop(p.name)) for p in folders)
+
+    if args.shard is not None:
+        k, m = args.shard
+        cv2.setNumThreads(1)
+        args.shards.mkdir(parents=True, exist_ok=True)
+        for part in ("train", "test"):
+            if part == "test" and args.detectors:
+                from privacy_pipeline.anonymizer.detectors import create_face_detector
+                T.others = {d: create_face_detector(d, padding=0) for d in ("retinaface", "haar_cascade")}
+            todo, done = sorted((root / part).iterdir())[k::m], {}
+            for i, p in enumerate(todo):
+                done.update([one(p)])
+                if i % 100 == 0:
+                    print(f"shard {k}: {part} {i}/{len(todo)} [{time.time() - t0:.0f}s]", flush=True)
+            (args.shards / f"{part}_{k}.pkl").write_bytes(pickle.dumps(done))
+        return
 
     P = [v[0] for _, v in load(root / "train") if v[0]]
     X, Y, XC = np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), [p[2] for p in P]

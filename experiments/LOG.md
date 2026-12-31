@@ -988,3 +988,10 @@ Same settings and rules as 31-a (primaries 4 at 96 px and 5). Only the speed cha
 - Primary: after GFPGAN 98.7 % of clear 96 px faces are still named (98.8 % before) -> **"the restorer is used correctly, and the blurs of 31-a are outside its range"**. Clear 29 px faces: 95.0 % (98.3 %).
 - 96 px, plain comparison, before / after: 20 % blur 98.3 / 88.1 %, 30 % blur 93.6 / 51.6 %. It takes identity away from light blur too.
 - The 20 and 30 % blurs at 29 px failed: the job lacked the average landmarks that are needed where no face is found. They run again in 31-e.
+
+## 2026-12-31 — results of 2026-12-31-d (`scripts/analyze_31a.py`)
+- Primary 5 on all 12 sequences, 80 and 29 px, YuNet and RetinaFace: **"face tracking keeps working"** under DeepPrivacy2 (29 px: coverage 0.996 / 0.998, count error 0.057 / 0.043, the same as on clear video within 0.005). As expected.
+- Primary 4 at 96 px is still open. The four worker processes started by `eval_restorer.py` hung, the main process gave up after 30 minutes without a face, and the job stood still until the limit. It was not slow, as we first thought.
+
+## 2026-12-31-f — free: the DeepPrivacy2 face attacks again
+Same settings and rules as 31-a (primary 4 at 96 px) and 31-e (its primary). Only the way the faces are made changes: four separate programs write them to disk and the attack starts when all are there. On made-up data the results equal those of the old path. Registered while the 31-e jobs that use the old path still ran; if one of them finishes after all, both results are reported.

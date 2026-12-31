@@ -271,6 +271,20 @@ case $M in
                       [ -s $Y ] || curl -fL --retry 5 --retry-delay 10 -o $Y https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx
                       python -W ignore scripts/eval_tracking.py --data /tmp/cp --reid-scale $S --key dp2face --part $((ONE ? 10 : 11)) --parts 12 --max-minutes 160 --out $O/$TAG.json
                     fi ;;
+  r31f)             # free (2026-12-31-f): the face attacks on DeepPrivacy2 whose worker processes hung in 31-d and 31-e; the faces are made by four separate programs
+                    unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
+                    git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
+                    KEY=dp2face_q25; (( R == 1 )) && KEY=dp2face
+                    if [[ "$S" == "0.3" ]] && (( R == 1 )); then echo '{"method": "none"}' > $O/$TAG.json; exit 0; fi
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python scripts/make_average_face.py --lfw /tmp/dl/lfw-funneled.tgz --out /tmp/average_face.png
+                    python -c "import resize_right, easydict, tqdm" 2>/dev/null || pip install -q --no-deps resize-right easydict tqdm
+                    python -c "import pkg_resources, torch.utils.cpp_extension" 2>/dev/null || pip install -q "setuptools<80"
+                    bash scripts/fetch_third_party.sh dp2
+                    A="--detectors --settings $KEY@box --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --shards /tmp/shards --out $O/$TAG.json"
+                    PIDS=(); for k in 0 1 2 3; do OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -W ignore scripts/eval_restorer.py $A --shard $k 4 & PIDS+=($!); done
+                    for p in "${PIDS[@]}"; do wait $p || { echo "a shard failed"; exit 1; }; done
+                    python -W ignore scripts/eval_restorer.py $A --max-minutes 80 ;;
   r31e)             # free (2026-12-31-e): DeepPrivacy2 on a face box with a margin of 25 % (R 0, 1), and the two GFPGAN jobs that failed in 31-c (R 2, 3); see scripts/analyze_31e.py
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
                     git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
