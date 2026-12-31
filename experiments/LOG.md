@@ -967,3 +967,13 @@ All ten DeepPrivacy2 jobs of 31-a stopped before any image was processed: the ho
 
 ## 2026-12-31-c — free: is GFPGAN used correctly?
 Pre-registered before the run (`scripts/analyze_31c.py`, primary in its header). GFPGAN on clear faces and on blurs of 20 and 30 % of the face width, same script. If it does not keep identity on clear faces, its rates in 31-a are not reported as an attack. Expected: it keeps 80 % or more at 96 px, clearly less at 29 px.
+
+## 2026-12-31 — results of 2026-12-31-b (DeepPrivacy2), three pieces missing
+- **Registered primary 4, 29 px: "not useful".** U 0.996 (RetinaFace 0.995, Haar 0.866), strongest face attack 0.230 (linear head after our restorer; 0.215 without; plain matching 0.064). 96 px: cut by the time limit after 7,429 faces were anonymized; again in 31-d.
+- **Registered primary 5:** 11 of 12 sequences each, the last ones again in 31-d. So far coverage 0.996 to 0.999, count error at most 0.058.
+- OSNet-AIN on video 1.000 / 1.000 (clear gallery), other camera 0.997 / 1.000.
+- Wide view on photos, linear head, ArcFace, two face widths: 0.356 / 0.292; ResNet-50 at most 0.154 / 0.150; OSNet 0.163 at 96 px. The generator replaces the pixels in the face box only, so what surrounds the box stays, as with the black mask without a margin.
+- Expectation (4) was wrong at 29 px.
+
+## 2026-12-31-d — free: those three pieces
+Same settings and rules as 31-a (primaries 4 at 96 px and 5). Only the speed changes: DeepPrivacy2 runs in four processes. Known beforehand: the 29 px result and 11 of 12 sequences.

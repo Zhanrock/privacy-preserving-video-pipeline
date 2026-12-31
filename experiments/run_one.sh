@@ -252,6 +252,25 @@ case $M in
                     if [[ "$S" == "1" || "$S" == "1.0" ]]; then K="pixelate_r5_p15 gaussian_r110_p15 gaussian_r90_p15 pixelate_r9_p15"; else K="pixelate_r5_p15 pixelate_r9_p15"; fi
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --keys $K --detect-only --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json ;;
+  r31d)             # free (2026-12-31-d): the three DeepPrivacy2 pieces that the time limit cut in 31-b
+                    unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
+                    git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
+                    ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
+                    if (( ! ONE && R == 0 )); then echo '{"method": "none"}' > $O/$TAG.json; exit 0; fi
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
+                    python -c "import resize_right, easydict, tqdm" 2>/dev/null || pip install -q --no-deps resize-right easydict tqdm
+                    python -c "import pkg_resources, torch.utils.cpp_extension" 2>/dev/null || pip install -q "setuptools<80"
+                    bash scripts/fetch_third_party.sh dp2
+                    if (( R == 0 )); then
+                      python scripts/make_average_face.py --lfw /tmp/dl/lfw-funneled.tgz --out /tmp/average_face.png
+                      python -W ignore scripts/eval_restorer.py --detectors --settings dp2face@box --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --max-minutes 165 --out $O/$TAG.json
+                    else
+                      mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
+                      for f in groundtruth P1E_S1 P1E_S2 P1E_S3 P1E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -sS -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                      Y=models/object_detection_yolox_2022nov.onnx; mkdir -p models
+                      [ -s $Y ] || curl -fL --retry 5 --retry-delay 10 -o $Y https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx
+                      python -W ignore scripts/eval_tracking.py --data /tmp/cp --reid-scale $S --key dp2face --part $((ONE ? 10 : 11)) --parts 12 --max-minutes 160 --out $O/$TAG.json
+                    fi ;;
   r31c)             # free (2026-12-31-c): does GFPGAN keep identity on faces it was made for? See scripts/analyze_31c.py
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
                     git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true

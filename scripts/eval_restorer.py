@@ -314,9 +314,40 @@ def main() -> None:
     build_train_gallery(args.lfw, root / "train", tested, min_photos=1, cap=1)
     assert not tested & {p.name for p in (root / "train").iterdir()}
 
+    def one(p):
+        return p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou, opt["jpeg"], opt["h264"], opt["box"]) for f in sorted(p.glob("*.jpg"))]
+
     def load(folder):
-        for p in sorted(folder.iterdir()):
-            yield p.name, [pair(T, cv2.imread(str(f)), args.reid_scale, spec, _iou, opt["jpeg"], opt["h264"], opt["box"]) for f in sorted(p.glob("*.jpg"))]
+        if getattr(spec, "method", "") == "dp2face":            # about 1.4 s a face: four processes of one thread each (run 2026-12-31-d)
+            import multiprocessing as mp
+
+            import torch
+
+            def work(jobs, out):
+                nonlocal T
+                cv2.setNumThreads(1)
+                torch.set_num_threads(1)
+                others = getattr(T, "others", None)
+                T = Tools()
+                if others:                                       # own sessions: thread pools do not survive a fork
+                    from privacy_pipeline.anonymizer.detectors import create_face_detector
+                    T.others = {d: create_face_detector(d, padding=0) for d in others}
+                for i, p in iter(jobs.get, None):
+                    out.put((i, one(p)))
+
+            folders, ctx = sorted(folder.iterdir()), mp.get_context("fork")
+            jobs, out = ctx.Queue(), ctx.Queue()
+            for x in enumerate(folders):
+                jobs.put(x)
+            procs = [ctx.Process(target=work, args=(jobs, out), daemon=True) for _ in range(4)]
+            for q in procs:
+                jobs.put(None)
+            for q in procs:
+                q.start()
+            got = dict(out.get(timeout=1800) for _ in folders)
+            yield from (got[i] for i in range(len(folders)))
+            return
+        yield from (one(p) for p in sorted(folder.iterdir()))
 
     P = [v[0] for _, v in load(root / "train") if v[0]]
     X, Y, XC = np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), [p[2] for p in P]
