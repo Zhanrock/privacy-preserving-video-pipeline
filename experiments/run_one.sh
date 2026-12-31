@@ -252,7 +252,7 @@ case $M in
                     if [[ "$S" == "1" || "$S" == "1.0" ]]; then K="pixelate_r5_p15 gaussian_r110_p15 gaussian_r90_p15 pixelate_r9_p15"; else K="pixelate_r5_p15 pixelate_r9_p15"; fi
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --keys $K --detect-only --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json ;;
-  r31d)             # free (2026-12-31-d): the three DeepPrivacy2 pieces that the time limit cut in 31-b
+  r31d|r31e)        # free (2026-12-31-d, -e): the three DeepPrivacy2 pieces that the time limit cut in 31-b; -e adds a margin of 25 % (see scripts/analyze_31e.py)
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
                     git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
                     ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
@@ -261,7 +261,11 @@ case $M in
                     python -c "import resize_right, easydict, tqdm" 2>/dev/null || pip install -q --no-deps resize-right easydict tqdm
                     python -c "import pkg_resources, torch.utils.cpp_extension" 2>/dev/null || pip install -q "setuptools<80"
                     bash scripts/fetch_third_party.sh dp2
-                    if (( R == 0 )); then
+                    if (( R == 2 || R == 3 )); then
+                      python scripts/make_average_face.py --lfw /tmp/dl/lfw-funneled.tgz --out /tmp/average_face.png
+                      if (( R == 2 )); then python -W ignore scripts/eval_restorer.py --detectors --settings dp2face_q25@box --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --max-minutes 165 --out $O/$TAG.json
+                      else python -W ignore scripts/eval_context.py --keys dp2face_q25 --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --out $O/$TAG.json; fi
+                    elif (( R == 0 )); then
                       python scripts/make_average_face.py --lfw /tmp/dl/lfw-funneled.tgz --out /tmp/average_face.png
                       python -W ignore scripts/eval_restorer.py --detectors --settings dp2face@box --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --max-minutes 165 --out $O/$TAG.json
                     else

@@ -57,7 +57,7 @@ class ExtraSpec:
     @property
     def key(self) -> str:
         if self.method == "dp2face":
-            return "dp2face"
+            return "dp2face" + (f"_q{self.strength:.0f}" if self.strength else "")
         if self.method in ("avghead", "blackbox", "bgonly"):
             return f"{self.method}_q{self.strength:g}"
         if self.method == "avgface":
@@ -254,7 +254,8 @@ def anonymize(frame, box, spec: ExtraSpec):
     if spec.method == "dp2face":                     # published generative anonymizer (run 2026-12-31-a)
         from third_party import dp2face
 
-        return dp2face(frame, box)
+        m = int(round(spec.strength / 100 * box[2]))
+        return dp2face(frame, (box[0] - m, box[1] - m, box[2] + 2 * m, box[3] + 2 * m))
     if spec.method == "avgface":
         return average_face_mask(frame, box, spec)
     if spec.method == "opacity":

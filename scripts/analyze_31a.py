@@ -54,7 +54,7 @@ def ours(root, sc):
 
 def main(root="results"):
     for sc in ("1", "0.3"):
-        J = [json.load(open(f)) for f in sorted(glob.glob(f"{root}/2026-12-31-[abd]/r31[abd]_x{sc}_r*.json"))]
+        J = [json.load(open(f)) for f in sorted(glob.glob(f"{root}/2026-12-31-[abe]/r31[abe]_x{sc}_r*.json"))]
         print(f"\n## scale {sc}: {len(J)} files")
         V = {}
         for x in J:

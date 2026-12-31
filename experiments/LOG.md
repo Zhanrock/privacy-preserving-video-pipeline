@@ -977,3 +977,8 @@ Pre-registered before the run (`scripts/analyze_31c.py`, primary in its header).
 
 ## 2026-12-31-d — free: those three pieces
 Same settings and rules as 31-a (primaries 4 at 96 px and 5). Only the speed changes: DeepPrivacy2 runs in four processes. Known beforehand: the 29 px result and 11 of 12 sequences.
+
+## 2026-12-31-e — free: takes the place of 31-d, and DeepPrivacy2 with a margin
+31-d had not started when this was written; its three pieces run here unchanged (repeats 0 and 1). New: DeepPrivacy2 on a face box grown by 25 % of the face width (`dp2face_q25`), the margin at which our average head left nothing.
+- **Primary** in the header of `scripts/analyze_31e.py`, fixed with this entry. Known beforehand: DeepPrivacy2 without a margin at 29 px (0.230); the average head without a margin (0.139 / 0.066 for the linear head), so DeepPrivacy2 leaks more than a fixed picture over the same box.
+- Expected beforehand: useful under the cap with the margin at both sizes.
