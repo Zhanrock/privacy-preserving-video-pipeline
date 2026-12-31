@@ -955,3 +955,15 @@ Pre-registered before the run (analysis code `scripts/analyze_31a.py`; the new s
 
 ## 2026-12-31-b — free: the DeepPrivacy2 jobs of 2026-12-31-a again
 All ten DeepPrivacy2 jobs of 31-a stopped before any image was processed: the host named in the authors' configuration no longer resolves. The same file (same MD5 as in their configuration) is in the first author's own Hugging Face space. Nothing else changes: same settings, same script, primaries 4 and 5 of `scripts/analyze_31a.py` as registered. No result of 31-a was seen when this was written.
+
+## 2026-12-31 — results of 2026-12-31-a (without DeepPrivacy2, which runs in 31-b)
+- **Registered primary 1: "the average head does not hide who a person is from a person re-identification network"** at both sizes: OSNet-AIN names 0.927 / 0.937 of 300 tracks among 25 people (intervals 0.82 to 1.00 and 0.84 to 1.00), clear 1.000. With the gallery masked the same way 1.000 / 1.000. Another camera as well: 0.937 / 0.930.
+- **Registered primary 2: "it matters"** at both sizes: black mask 0.657 / 0.643 with a clear gallery. With a gallery masked the same way it is 1.000 / 1.000 too, so black mask or average head makes no difference to an adversary who masks his own footage.
+- ResNet-50 (ImageNet) reaches 0.903 / 0.803 (average head) and 0.937 / 0.840 (black) in this setting, 1.000 / 0.993 and 0.997 / 0.993 matched. So the 21 / 18 % of 30-c came from its gallery (one still photo per person), not from the network.
+- Control: head and shoulder column erased (`bgonly_q60`) 0.057 / 0.040 with a clear gallery, but 0.817 / 0.767 with a masked one (other camera 0.500 / 0.420). The erased column leaves its rims in the crop. The matched rates are therefore not from head and body alone.
+- LFW photos: OSNet is weaker than ResNet-50: clear 0.177 / 0.172, average head 0.093 / 0.082, black 0.079 / 0.080.
+- **Registered primary 3: "the published restorer is the weaker attack"** at both sizes. 29 px 0.055 against 0.475 (complete); 96 px 0.015 against 0.422, one way, the time limit cut the second photos. GFPGAN is worse than no restoration for all four settings (70 % blur, plain, 0.116 -> 0.015 and 0.076 -> 0.010).
+- Expectations: (1) as expected, (2) wrong, (3) as expected, but far weaker than expected; see 31-c.
+
+## 2026-12-31-c — free: is GFPGAN used correctly?
+Pre-registered before the run (`scripts/analyze_31c.py`, primary in its header). GFPGAN on clear faces and on blurs of 20 and 30 % of the face width, same script. If it does not keep identity on clear faces, its rates in 31-a are not reported as an attack. Expected: it keeps 80 % or more at 96 px, clearly less at 29 px.

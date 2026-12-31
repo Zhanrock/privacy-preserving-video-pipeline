@@ -252,6 +252,12 @@ case $M in
                     if [[ "$S" == "1" || "$S" == "1.0" ]]; then K="pixelate_r5_p15 gaussian_r110_p15 gaussian_r90_p15 pixelate_r9_p15"; else K="pixelate_r5_p15 pixelate_r9_p15"; fi
                     bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh
                     python scripts/eval_scaled.py --keys $K --detect-only --recognizers arcface --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --part 0 --parts 1 --out $O/$TAG.json ;;
+  r31c)             # free (2026-12-31-c): does GFPGAN keep identity on faces it was made for? See scripts/analyze_31c.py
+                    unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
+                    git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh; bash scripts/fetch_third_party.sh gfpgan
+                    K=(clear gaussian_r20_p8 gaussian_r30_p8)
+                    python scripts/eval_published_restorer.py --lfw /tmp/dl/lfw-funneled.tgz --reid-scale $S --key ${K[$R]} --out $O/$TAG.json ;;
   r31a|r31b)        # free (2026-12-31-a, mock review 2026-12-30h; r31b: its DeepPrivacy2 jobs again): published models: OSNet on what the mask leaves, GFPGAN as the restorer, DeepPrivacy2 as an anonymizer; see scripts/analyze_31a.py
                     # third-party code runs in this job: it gets neither the API key nor the checkout's git credentials
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
