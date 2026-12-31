@@ -16,6 +16,11 @@ for w in "$@"; do case $w in
   gfpgan) clone gfpgan TencentARC/GFPGAN 7552a7791caad982045a7bbe5634bbf1cd5c8679
           get gfpgan.pth https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth ;;
   dp2)    clone dp2 hukkelas/deep_privacy2 f4d8f09d1eb8f758c89cf1795ae41f20533942d3
-          get dp2_fdf256.ckpt "https://api.loke.aws.unit.no/dlr-gui-backend-resources-content/v2/contents/links/89660f04-5c11-4dbf-adac-cbe2f11b0aeea25cbf78-7558-475a-b3c7-03f5c10b7934646b0720-ca0a-4d53-aded-daddbfa45c9e"
-          echo "e8e32190528af2ed75f0cb792b7f2b07  $D/weights/dp2_fdf256.ckpt" | md5sum -c - ;;
+          W=$D/weights/dp2_fdf256.ckpt; M=e8e32190528af2ed75f0cb792b7f2b07      # the checksum in the authors' configs/fdf/stylegan.py
+          for u in "https://api.loke.aws.unit.no/dlr-gui-backend-resources-content/v2/contents/links/89660f04-5c11-4dbf-adac-cbe2f11b0aeea25cbf78-7558-475a-b3c7-03f5c10b7934646b0720-ca0a-4d53-aded-daddbfa45c9e" \
+                   "https://huggingface.co/spaces/haakohu/deep_privacy2_face/resolve/main/torch_home/hub/checkpoints/89660f04-5c11-4dbf-adac-cbe2f11b0aeea25cbf78-7558-475a-b3c7-03f5c10b7934646b0720-ca0a-4d53-aded-daddbfa45c9e"; do
+            echo "$M  $W" | md5sum -c - 2>/dev/null && break
+            rm -f $W; curl -fL --retry 4 --retry-delay 15 -sS -o $W "$u" || echo "failed: $u"
+          done
+          echo "$M  $W" | md5sum -c - ;;
 esac; done

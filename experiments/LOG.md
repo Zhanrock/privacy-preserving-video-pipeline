@@ -952,3 +952,6 @@ Pre-registered before the run (analysis code `scripts/analyze_31a.py`; the new s
 - OSNet on ChokePoint: probe = a track, gallery = the clear tracks of all 25 people in the other sequences of the same day. This is a stronger adversary than a still photo: he holds other footage with the same clothes.
 - **Primaries 1 to 5** exactly as in the header of `scripts/analyze_31a.py`, fixed with this entry. Known beforehand: the wide-view rates of ArcFace and ResNet-50 (30-c), our restorer's 52.5 and 47.5 % (30-a), tracking under the average head (30-i). Nothing is known about the three models on these data.
 - Expected beforehand (written now so it cannot be fitted later): (1) does not hide, at both sizes; (2) no difference; (3) the published restorer is weaker, because the blur is far outside what it was trained on; (4) useful under the cap at 96 px, open at 29 px; (5) keeps working.
+
+## 2026-12-31-b — free: the DeepPrivacy2 jobs of 2026-12-31-a again
+All ten DeepPrivacy2 jobs of 31-a stopped before any image was processed: the host named in the authors' configuration no longer resolves. The same file (same MD5 as in their configuration) is in the first author's own Hugging Face space. Nothing else changes: same settings, same script, primaries 4 and 5 of `scripts/analyze_31a.py` as registered. No result of 31-a was seen when this was written.
