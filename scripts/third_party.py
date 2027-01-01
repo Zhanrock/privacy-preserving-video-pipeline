@@ -151,7 +151,7 @@ def gfpgan():
 
 
 @functools.lru_cache(maxsize=None)
-def _dp2():
+def _dp2_stubs():
     import torch
 
     def assert_shape(t, ref):
@@ -160,6 +160,11 @@ def _dp2():
     _stub("tops", get_device=lambda: torch.device("cpu"), assert_shape=assert_shape, num_parameters=lambda m: sum(p.numel() for p in m.parameters()),
           to_cuda=lambda x: x)
     sys.path.insert(0, str(ROOT / "dp2"))
+
+
+@functools.lru_cache(maxsize=None)
+def _dp2():
+    _dp2_stubs()
     from dp2.generator.stylegan_unet import StyleGANUnet
 
     # configs/generators/stylegan_unet.py with configs/fdf/stylegan.py and configs/datasets/fdf256.py
@@ -207,4 +212,103 @@ def dp2face(im, box):
     out = im.copy()
     roi, sel = out[q:t, p:r], m[q - b:t - b, p - a:r - a]
     roi[sel] = y[q - b:t - b, p - a:r - a][sel]
+    return out
+
+
+@functools.lru_cache(None)
+def _maskrcnn():
+    from torchvision.models.detection import MaskRCNN_ResNet50_FPN_V2_Weights, maskrcnn_resnet50_fpn_v2
+
+    return maskrcnn_resnet50_fpn_v2(weights=MaskRCNN_ResNet50_FPN_V2_Weights.COCO_V1).eval()
+
+
+def person_masks(im, score=0.3):
+    """(n, H, W) bool, one mask per person. torchvision's Mask R-CNN stands in for the authors' (ResNeXt-101, detectron2); their score threshold."""
+    import torch
+
+    x = torch.from_numpy(im[..., ::-1].transpose(2, 0, 1).copy()).float() / 255
+    with torch.no_grad():
+        o = _maskrcnn()([x])[0]
+    m = (o["masks"][:, 0] > 0.5)[(o["labels"] == 1) & (o["scores"] >= score)].numpy()
+    return m[m.reshape(len(m), -1).any(1)] if len(m) else m
+
+
+def _disk(n):
+    y, x = np.mgrid[-n:n + 1, -n:n + 1]
+    return (x * x + y * y <= n * n)
+
+
+@functools.lru_cache(None)
+def _dp2_body():
+    import torch
+
+    _dp2_stubs()
+    from dp2.generator.stylegan_unet import StyleGANUnet
+
+    # configs/generators/stylegan_unet.py with configs/fdh/styleganL_nocse.py: the full-body generator without surface embeddings
+    net = StyleGANUnet(imsize=(288, 160), im_channels=3, min_fmap_resolution=8, cnum=64, max_cnum_mul=8, n_middle_blocks=0, z_channels=512,
+                       mask_output=True, conv_clamp=256, input_cse=False, scale_grad=True, cse_nc=16, w_dim=512, n_keypoints=17,
+                       input_keypoints=False, input_keypoint_indices=[], fix_errors=False)
+    ck = load("dp2_fdh_nocse.ckpt")
+    sd = ck.get("EMA_generator", ck.get("running_average_generator"))
+    own = net.state_dict()
+    bad = [k for k, v in own.items() if k not in sd or sd[k].shape != v.shape]
+    assert not bad, bad[:10]
+    net.load_state_dict({k: sd[k] for k in own})
+    return net.eval()
+
+
+def dp2body(im, masks):
+    """Anonymizer.anonymize_detections with PersonDetection (configs/anonymizers/FB_cse_mask.py, people without surface embedding), truncation 0:
+    every person's pixels are removed and generated anew from the surroundings, small people first."""
+    import torch
+    import torchvision.transforms.functional as F
+
+    G, bu = _dp2_body(), _module("dp2_box_utils", ROOT / "dp2" / "dp2" / "detection" / "box_utils.py")
+    H, W = im.shape[:2]
+    out = im.copy()
+    for m in sorted(masks, key=lambda q: q.sum()):
+        ys, xs = np.nonzero(m)
+        box = torch.tensor([xs.min(), ys.min(), xs.max() + 1, ys.max() + 1])
+        x0, y0, x1, y1 = (int(v) for v in bu.get_expanded_bbox(box, (H, W), torch.from_numpy(m), percentage_background=0.3, axis_minimum_expansion=0.1,
+                                                                target_aspect_ratio=288 / 160))
+        p, q, r, t = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
+        crop, seg = np.zeros((3, y1 - y0, x1 - x0), np.float32), np.zeros((1, y1 - y0, x1 - x0), np.float32)
+        crop[:, q - y0:t - y0, p - x0:r - x0] = out[q:t, p:r, ::-1].transpose(2, 0, 1)
+        seg[0, q - y0:t - y0, p - x0:r - x0] = m[q:t, p:r]
+        near = (y1 - y0) < 288 and (x1 - x0) < 160                                 # cut_pad_resize
+        x = F.resize(torch.from_numpy(crop), (288, 160), interpolation=F.InterpolationMode.NEAREST if near else F.InterpolationMode.BICUBIC, antialias=not near).round().clamp(0, 255)
+        s = F.resize(torch.from_numpy(seg), (288, 160), interpolation=F.InterpolationMode.NEAREST) > 0.5
+        k = torch.from_numpy(_disk(int((288 * 160) ** 0.5 * 0.02)))[None, None].float()
+        s = torch.nn.functional.conv2d(s[None].float(), k, padding=k.shape[-1] // 2)[0] > 0.5
+        mask = (~s)[None].float()                                                  # 1 = keep
+        with torch.no_grad():
+            w = G.style_net.get_truncated(0, z=torch.zeros(1, 512))
+            y = G(condition=mask * (x[None] / 127.5 - 1), mask=mask, w=w)["img"].add(1).div(2).clamp(0, 1).mul(255)[0]
+        y = F.resize(y, (y1 - y0, x1 - x0), interpolation=F.InterpolationMode.BICUBIC, antialias=True).round().clamp(0, 255).byte().numpy()[::-1].transpose(1, 2, 0)
+        sel = F.resize(mask[0], (y1 - y0, x1 - x0), interpolation=F.InterpolationMode.NEAREST).numpy()[0] <= 0.5
+        roi, sel = out[q:t, p:r], sel[q - y0:t - y0, p - x0:r - x0]
+        roi[sel] = y[q - y0:t - y0, p - x0:r - x0][sel]
+    return out
+
+
+_LAST = {}
+
+
+def whole_person(im, method):
+    """personmask: every detected person's silhouette, grown by 5 % of its height, black; personbox: its bounding box, grown alike; dp2body."""
+    key = hashlib.sha1(im.tobytes()).digest()
+    if key not in _LAST:
+        _LAST[key] = np.packbits(person_masks(im), axis=-1)
+    masks = np.unpackbits(_LAST[key], axis=-1)[..., :im.shape[1]].astype(bool)
+    if method == "dp2body":
+        return dp2body(im, masks)
+    out = im.copy()
+    for m in masks:
+        ys, xs = np.nonzero(m)
+        g = max(1, int(round(0.05 * (ys.max() + 1 - ys.min()))))
+        if method == "personbox":
+            out[max(ys.min() - g, 0):ys.max() + 1 + g, max(xs.min() - g, 0):xs.max() + 1 + g] = 0
+        else:
+            out[cv2.dilate(m.astype(np.uint8), _disk(g).astype(np.uint8)) > 0] = 0
     return out

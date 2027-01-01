@@ -23,4 +23,7 @@ for w in "$@"; do case $w in
             rm -f $W; curl -fL --retry 4 --retry-delay 15 -sS -o $W "$u" || echo "failed: $u"
           done
           echo "$M  $W" | md5sum -c - ;;
+  dp2body) W=$D/weights/dp2_fdh_nocse.ckpt; M=fda0d809741bc67487abada793975c37      # the checksum in the authors' configs/fdh/styleganL_nocse.py
+          [ -s $W ] || curl -fL --retry 4 --retry-delay 15 -sS -o $W https://folk.ntnu.no/haakohu/checkpoints/deep_privacy2/fdh_styleganL_nocse.ckpt
+          echo "$M  $W" | md5sum -c - ;;
 esac; done

@@ -40,6 +40,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -243,6 +244,8 @@ def main() -> None:
     print(f"{n} people, {len(people)} with a face found in both photos, {time.time() - t0:.0f}s", flush=True)
 
     key, _, opt = args.settings[args.part].partition("@")      # "@box": as in eval_restorer.py (run 2026-12-30-b)
+    restored = opt.endswith("restored")                         # "@box@restored": the crops pass the restorer of eval_restorer.py first (run 2027-01-01-b)
+    opt = opt.removesuffix("restored").removesuffix("@")
     on_box = opt.endswith("box")                                # "@h33@box": both (run 2026-12-30-i)
     opt = opt.removesuffix("box").removesuffix("@")
     assert opt in ("", "v2", "v3", "h23", "h33") and not (on_box and opt[:1] == "v")      # "@v2": a square of 2 x the face width around the box instead of the aligned crop (run 2026-12-30-c)
@@ -258,6 +261,19 @@ def main() -> None:
     if opt[:1] == "v":
         crops = [xa.view(faces.anonymize(f, b, spec), b, float(opt[1:]), 112) for _, f, b, _ in faces.items]
         clear_crops = [xa.view(f, b, float(opt[1:]), 112) for _, f, b, _ in faces.items]
+    restorer_info = None
+    if restored:
+        import eval_restorer as er
+        singles = Path(tempfile.mkdtemp()) / "one"                          # people with a single photo: never a probe or a gallery entry
+        build_train_gallery(args.lfw, singles, {p.name for p in folder.iterdir()}, min_photos=1, cap=1)
+        P = []
+        for f in sorted(singles.glob("*/*.jpg")):
+            v = er.pair(faces, cv2.imread(str(f)), args.reid_scale, spec, _iou, on_box=on_box)
+            if v:
+                P.append(v[:2])
+        net, restorer_info = er.train(np.stack([p[0] for p in P]), np.stack([p[1] for p in P]), log=lambda s: print(s, flush=True), budget=7200)
+        crops = list(er.restore(net, crops))
+        print(f"restored with a network trained on {len(P)} photos [{time.time() - t0:.0f}s]", flush=True)
     print(f"{spec.key}: anonymized, utility {found[order].mean():.3f} [{time.time() - t0:.0f}s]", flush=True)
 
     ref = onnx_embed(DEFAULT_ARCFACE, clear_crops[:16])                    # all onnxruntime work ends here
@@ -309,7 +325,7 @@ def main() -> None:
            "folds": folds.tolist(), "cut_add": args.cut_add, "trainable_share": share, "denormals_zeroed": n_zeroed,
            "onnx_max_diff": diff, "train": train_info,
            "utility": float(found[order].mean()), "found": [pack(found[order[0]]), pack(found[order[1]])],
-           "on_box": on_box, "h264": crf, "view": opt if opt[:1] == "v" else "", "frozen_arcface": base,
+           "on_box": on_box, "restored": restored, "restorer_train": restorer_info, "h264": crf, "view": opt if opt[:1] == "v" else "", "frozen_arcface": base,
            "finetuned": {k: {"acc": float(v.mean()), "hits": [pack(v[0]), pack(v[1])]} for k, v in out.items()},
            "complete": all(t["epochs_run"] == t["epochs_planned"] for t in train_info),
            "minutes": (time.time() - t0) / 60}

@@ -52,6 +52,7 @@ def main() -> None:
     ap.add_argument("--reid-scale", type=float, default=1.0)
     ap.add_argument("--keys", nargs="+", required=True)
     ap.add_argument("--portal", default="P1E")
+    ap.add_argument("--found", action="store_true", help="also whether YuNet finds a face and YOLOX a person there (run 2027-01-01-b)")
     ap.add_argument("--gallery-portal", help="also name the tracks from the clear tracks of this portal")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
@@ -127,14 +128,30 @@ def main() -> None:
             return M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-10)
 
         clear = {m: tracks(e, [xa.person_view(im, b) for im, b in items]) for m, e in nets.items()}
+        if args.found:
+            from eval_person_utility import YOLOX_PATH, Yolox
+
+            yolox, yn = Yolox(YOLOX_PATH), cv2.FaceDetectorYN.create(str(REPO_ROOT / "models" / "face_detection_yunet_2023mar.onnx"), "", (320, 320), score_threshold=0.45, nms_threshold=0.3)
+
+            def faces_in(im):
+                yn.setInputSize(im.shape[1::-1])
+                f = yn.detect(im)[1]
+                return [] if f is None else [(q[0], q[1], q[0] + q[2], q[1] + q[3]) for q in f]
         other = None
         if args.gallery_portal:                     # the same people at the other portal, recorded a month apart (run 2027-01-01-a)
             o_items, o_track, o_person, *_, res["gallery_info"] = load(args.gallery_portal)
             other = {m: tracks(e, [xa.person_view(im, b) for im, b in o_items], o_track) for m, e in nets.items()}
         for key in args.keys:
             spec = parse_key(key)
-            crops = [xa.person_view(T.anonymize(im, b, spec), b) for im, b in items]
+            A = [T.anonymize(im, b, spec) for im, b in items]
+            crops = [xa.person_view(a, b) for a, (_, b) in zip(A, items)]
             r = {"key": key, "attack": {}}
+            if args.found:                                 # what software still finds: the middle of the clear face lies in a box
+                mid = [(b[0] + b[2] / 2, b[1] + b[3] / 2) for _, b in items]
+                inside = lambda bs, c: any(x0 <= c[0] <= x1 and y0 <= c[1] <= y1 for x0, y0, x1, y1 in bs)      # noqa: E731
+                r["found"] = {"face": pack([inside(faces_in(a), c) for a, c in zip(A, mid)]), "person": pack([inside([q[:4] for q in yolox(a)], c) for a, c in zip(A, mid)]),
+                              "middle_changed": pack([bool((a[int(c[1]), int(c[0])] != im[int(c[1]), int(c[0])]).any()) for a, c, (im, _) in zip(A, mid, items)])}
+                print(key, {k: round(float(np.unpackbits(np.frombuffer(bytes.fromhex(v), np.uint8))[:len(A)].mean()), 3) for k, v in r["found"].items()}, flush=True)
             for m, e in nets.items():
                 z = tracks(e, crops)
                 r["attack"][m] = {}

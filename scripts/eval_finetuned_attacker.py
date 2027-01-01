@@ -55,6 +55,10 @@ def parse_key(key: str):
         from extra_anonymizers import ExtraSpec
 
         return ExtraSpec("dp2face", 25 if key.endswith("q25") else 0, "relative", 0)
+    if key in ("dp2body", "personmask", "personbox"):      # the whole person (run 2027-01-01-b)
+        from extra_anonymizers import ExtraSpec
+
+        return ExtraSpec(key, 0, "relative", 0)
     m = re.fullmatch(r"(solid|avgface)_p(\d+)", key)
     if m:
         from extra_anonymizers import ExtraSpec

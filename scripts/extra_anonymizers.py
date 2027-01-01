@@ -56,6 +56,8 @@ class ExtraSpec:
 
     @property
     def key(self) -> str:
+        if self.method in ("dp2body", "personmask", "personbox"):
+            return self.method
         if self.method == "dp2face":
             return "dp2face" + (f"_q{self.strength:.0f}" if self.strength else "")
         if self.method in ("avghead", "blackbox", "bgonly", "flatbox"):
@@ -253,6 +255,10 @@ def person_view(im, box):
 def anonymize(frame, box, spec: ExtraSpec):
     if spec.method in ("avghead", "blackbox", "bgonly", "flatbox"):
         return region_mask(frame, box, spec)
+    if spec.method in ("dp2body", "personmask", "personbox"):      # every person in the frame, found by a detector; the face box is not used (run 2027-01-01-b)
+        from third_party import whole_person
+
+        return whole_person(frame, spec.method)
     if spec.method == "dp2face":                     # published generative anonymizer (run 2026-12-31-a)
         from third_party import dp2face
 
