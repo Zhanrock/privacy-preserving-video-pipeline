@@ -364,8 +364,7 @@ def main() -> None:
         if not p.exists():
             print(f"ERROR: {label} not found: {p}"); sys.exit(1)
 
-    print(f"\nPrivGrad -- Three-Era Detection Benchmark (WiderFace)")
-    print(f"NTU CCDS | Assoc Prof Chee Wei Tan")
+    print(f"\nThe search -- Three-Era Detection Benchmark (WiderFace)")
     print(f"{'='*60}")
     print(f"Parsing annotations ...", flush=True)
     gt = parse_widerface_gt(gt_path)

@@ -1,163 +1,51 @@
-# PrivGrad — Privacy-Preserving Video Analytics
+# Artifact: re-identification audit of face anonymization
 
-> **NTU CCDS Research Project** | Assoc Prof Chee Wei Tan | June 2026
+Pipeline, attackers, searchers, raw results and analysis for the paper. Everything runs on CPU.
 
-[![CI](https://github.com/Taishanrock/privacy-preserving-video-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/Taishanrock/privacy-preserving-video-pipeline/actions)
-[![Python](https://img.shields.io/badge/python-3.9%20|%203.10%20|%203.11-blue)](https://www.python.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+## Where things are
 
----
+| Path | What |
+|---|---|
+| `src/` | the anonymization pipeline: detectors, blur, pixelation, masks |
+| `scripts/eval_*.py` | the attackers and measurements (one file each, described at the top) |
+| `scripts/*search*.py`, `scripts/textgrad_*.py` | the searchers |
+| `scripts/analyze_<id>.py` | the analysis of run `<id>`; the registered rule is in the header |
+| `experiments/LOG.md` | one entry per run: rule and expectation written before it, results after it, corrections |
+| `experiments/run_one.sh` | the exact command of every run |
+| `results/<id>/` | raw JSON of every job, the plan and the job logs |
 
-## Overview
-
-**PrivGrad** reframes GDPR Article 30 audit logs — legally mandatory records of processing activities — as an *upstream optimization signal* for a TextGrad self-improvement loop.
-
-Instead of treating compliance records as overhead, PrivGrad uses them as a continuous loss function: detection counts, blur parameters, privacy/utility scores, and GDPR gaps are summarized as natural language and fed into TextGrad (LLM-based automatic differentiation) to iteratively refine the pipeline configuration.
-
-**Key contributions:**
-- GDPR Art.30 audit log as a textual loss signal (not just compliance overhead)
-- TextGrad upstream loop: LLM backpropagation over pipeline configuration
-- SHA3-256 tamper-evident hash chaining on all audit entries
-- NemoBot agentic integration: `privacyAnalyze` + `textgradOptimize` tools
-- Three-era benchmark: Pre-AI (2018) → CNN Baseline (2022) → PrivGrad
-
----
-
-## Architecture
+## Check the numbers (minutes, no data set needed)
 
 ```
-Raw Video Frame
-      │
-      ▼
-┌─────────────────────────────────────────┐
-│  1. Face Detection (Haar → RetinaFace   │
-│     → NVIDIA NIM via NemoBot)           │
-│  2. License Plate Detection (MSER)      │
-│  3. Privacy Transforms (Gaussian blur)  │
-│  4. AES-256-GCM Metadata Encryption     │
-│  5. GDPR Art.30 Audit Log Entry         │
-│     (SHA3-256 hash chain)               │
-└─────────────────────────────────────────┘
-      │
-      ▼  ← Textual feedback (natural language summary)
-┌─────────────────────────────────────────┐
-│  TextGrad Upstream Loop                 │
-│  • Loss = audit log feedback            │
-│  • Gradient = LLM critique              │
-│  • Update = refined pipeline config     │
-│  Backend: Claude (Haiku) or NemoBot     │
-└─────────────────────────────────────────┘
-      │
-      ▼
-Anonymized Frame + Updated Config + Compliance Report
+pip install -r experiments/requirements.txt pytest
+python scripts/analyze_<id>.py results
+python -m pytest -q tests/unit
 ```
 
----
+| Topic in the paper | Run ids | Analysis |
+|---|---|---|
+| audit of 18 settings, linear head | 16-a, 16-b | tables in `LOG.md`, `results/2026-12-16-*/analysis.md` |
+| 1,680 people, three recognizers | 17-a, 17-b, 17-c, 18-b | `analyze_scaled.py`, `analyze_17c.py`, `analyze_18b.py` |
+| search without a model, seeded baselines | 18-a, 18-b | `analyze_18b.py` |
+| detector recall on small faces | 19-a | `analyze_19a.py` |
+| cost to person detection | 19-b, 20-a, 25-a | `analyze_19b.py`, `analyze_20a.py`, `analyze_25a.py` |
+| cap on re-identification, grid of settings | 21-a, 21-b, 23-a, 30-f, 30-g | `analyze_21a.py`, `analyze_21b.py`, `analyze_23a.py`, `analyze_30f.py` |
+| fine-tuned recognizers | 25-b, 29-a, 29-b, 29-c | the scripts of the same id |
+| other published anonymizers | 26-a | `analyze_26a.py` |
+| semi-transparent masks, compression | 29-b, 29-c, 29-d | the scripts of the same id |
+| restoring attacker | 29-d, 29-e, 29-f, 30-a | the scripts of the same id |
+| average head, margins, what surrounds the mask | 30-b, 30-c | the scripts of the same id |
+| surveillance video | 17-c, 20-b, 24-a, 30-c, 30-d, 30-e, 30-h | the scripts of the same id |
+| tracking and counting | 30-i | `analyze_30i.py` |
+| person re-identification, published restorer, DeepPrivacy2 | 31-a to 31-g | `analyze_31a.py`, `analyze_31c.py`, `analyze_31e.py`, `analyze_31f.py` |
 
-## Quick Start
+Ids are short for `2026-12-<id>`. Some jobs of 31-b, 31-d, 31-e and 31-f were cut by a time limit or hung; 31-g completes them.
 
-### 1. Install
+## Repeat a run
 
-```bash
-git clone https://github.com/Taishanrock/privacy-preserving-video-pipeline.git
-cd privacy-preserving-video-pipeline
-pip install numpy pandas opencv-python cryptography pyyaml Pillow scipy textgrad anthropic
-```
+`scripts/fetch_data.sh`, `fetch_heldout.sh`, `fetch_scaled.sh` and `fetch_third_party.sh` download the data sets and public models from their owners. We do not redistribute them.
+`experiments/run_one.sh` then runs one job. Only the language-model searchers need an API key; their replies are stored in the results.
 
-### 2. Run the TextGrad Optimization Loop
+## Names
 
-```bash
-export ANTHROPIC_API_KEY="sk-ant-api03-..."
-python scripts/textgrad_pipeline_v2.py --optimize
-# Results saved to: outputs/textgrad_results.json
-```
-
-### 3. Run the Base Pipeline (no API key needed)
-
-```bash
-python scripts/run_pipeline.py --frames 100
-```
-
-### 4. NemoBot Backend (when available)
-
-```bash
-export NEMOBOT_ENDPOINT="http://your-nemobot-server/v1"
-python scripts/textgrad_pipeline_v2.py --optimize
-```
-
----
-
-## Benchmark: Three Eras
-
-| Era | Detection | Privacy | Utility | P×U | Optimization |
-|-----|-----------|---------|---------|-----|--------------|
-| Pre-AI (~2018) | Fixed Gaussian blur | 0.85 | 0.45 | 0.38 | None |
-| CNN Baseline (~2022) | Haar Cascade + fixed blur | 0.72 | 0.78 | 0.56 | Manual tuning |
-| **PrivGrad (this work)** | RetinaFace / NVIDIA NIM + LoRA | TBD | TBD | TBD | TextGrad upstream loop |
-
----
-
-## Project Structure
-
-```
-privacy_pipeline/
-├── src/privacy_pipeline/          # Core library
-│   ├── anonymizer/                # FaceDetector, LicensePlateDetector, RegionBlurrer
-│   ├── crypto/                    # AES-256-GCM encryption, HMAC-SHA256 hasher
-│   ├── database/                  # MySQL + SQLite connection, repositories
-│   ├── pipeline/                  # PrivacyPipeline orchestrator, reporter
-│   ├── api/                       # FastAPI REST endpoints
-│   └── utils/                     # Config loader, structured logger
-├── scripts/
-│   ├── textgrad_pipeline_v2.py    # PrivGrad TextGrad optimization loop (main)
-│   ├── run_pipeline.py            # Base pipeline runner
-│   ├── api.py                     # API server entry point
-│   └── nemobot_tools.js           # NemoBot tool definitions
-├── tests/
-│   ├── unit/                      # Unit tests (62)
-│   ├── integration/               # Integration tests (43)
-│   ├── test_audit.py              # Audit log + hash chain demo
-│   └── test_detection.py          # Detection comparison demo
-├── data/
-│   ├── test_images/               # Sample frames for testing
-│   └── detection_comparison.csv   # Three-era benchmark data
-├── models/
-│   └── face_detection_yunet_2023mar.onnx
-├── outputs/
-│   └── textgrad_results.json      # TextGrad optimization results
-├── logs/                          # GDPR Art.30 audit log files (JSONL)
-├── overleaf_paper/
-│   └── main.tex                   # Research paper (LaTeX, latest version)
-├── configs/
-│   └── default.yaml
-├── migrations/
-│   └── 001_initial_schema.sql
-└── pyproject.toml
-```
-
----
-
-## GDPR Compliance
-
-| Requirement | Implementation |
-|-------------|----------------|
-| **Article 5** — Data minimisation | Only hashes and counts stored; no PII |
-| **Article 17** — Right to erasure | LoRA adapter deletion = erasure of fine-tuned recognition |
-| **Article 25** — Privacy by Design | Anonymization applied before data leaves edge |
-| **Article 30** — Records of processing | SHA3-256 tamper-evident audit chain; also serves as TextGrad loss |
-| **Recital 26** — Pseudonymisation | HMAC-SHA256 with secret key; computationally irreversible |
-
----
-
-## Running Tests
-
-```bash
-python -m unittest discover -s tests -p "test_*.py" -v
-pytest tests/ -v -m "not mysql"
-```
-
----
-
-## License
-
-MIT License — see [LICENSE](LICENSE) for details.
+Terms that identify the authors are replaced in this copy, also inside variable names, so a script that uses such a variable may need it set by hand.
