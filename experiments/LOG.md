@@ -1005,3 +1005,8 @@ Same settings and rules as 31-a (primary 4 at 96 px) and 31-e (its primary). Onl
 
 ## 2026-12-31-g — free: the three face attacks with a longer time limit
 Same settings and rules as 31-f (repeats 0 and 1). The job limit on this branch is 340 minutes instead of 180, and the rates without restoration are stored before the training starts. Known beforehand: the two numbers above.
+
+## 2027-01-01 — results of 2026-12-31-g (`scripts/analyze_31a.py`, `scripts/analyze_31e.py`)
+- **Primary 4 of 31-a at 96 px:** DeepPrivacy2 on the face box: YuNet 99.7 %, strongest face attack 31.9 % (linear head after restoration; 30.7 % unrestored; plain 5.3 %) -> **"not useful"**, as at 29 px (23.0 %). Expected useful at 96 px: wrong.
+- **Primary of 31-e:** with a margin of 25 %: U 0.913 / 0.796, strongest face attack 1.9 / 1.6 % (96 / 29 px) -> **"useful under the cap with a margin"** at both sizes, as expected. Other detectors: RetinaFace 73.8 / 64.8 %, Haar 37.4 / 8.2 %, so the claim holds for YuNet and RetinaFace and not for Haar cascades.
+- All jobs complete. This closes the 31-a series.
