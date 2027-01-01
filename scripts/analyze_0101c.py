@@ -31,7 +31,7 @@ def ci(y, per, B=4000):
 
 def main(root="results"):
     cell = {}
-    for f in sorted(glob.glob(f"{root}/2027-01-01-c/r0101c_x*_r*.json")):
+    for f in sorted(glob.glob(f"{root}/2027-01-01-[cd]/r0101[cd]_x*_r*.json")):
         x = json.load(open(f))
         per = np.array(x["video_info"]["person"])
         for r in x["video"]:

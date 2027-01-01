@@ -1052,3 +1052,6 @@ Portal 2: 988 probes wanted, 893 with the annotated face found by YuNet on the c
 The black box over the whole person was tested with frozen networks only, which is the kind of audit our own paper warns against. Now an attacker learns from the covered crops of half of the people, at both portals, and is tested on the other half: features whitened with the scatter of the training people (three networks), and OSNet-AIN fine-tuned in all layers (12 epochs). Same for the silhouette and the average head.
 - Two primaries in the header of `scripts/analyze_0101c.py`, fixed with this entry, before the run.
 - Expected beforehand: (1) the box still hides, perhaps with a few points more, since its size and the background remain; (2) open. There are only 12 to 15 training people, so a gain would be a lower bound and no gain would say little.
+
+## 2027-01-01-d — free: 2027-01-01-c again
+Every job of 2027-01-01-c stopped at the download of ChokePoint (Zenodo answered 500 and 429), before any measurement, so nothing has been seen. Same settings, rules and expectations. Now four jobs instead of twelve, each with the three covers, and started one after the other so that we do not overload the host.

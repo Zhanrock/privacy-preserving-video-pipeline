@@ -271,15 +271,16 @@ case $M in
                       [ -s $Y ] || curl -fL --retry 5 --retry-delay 10 -o $Y https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx
                       python -W ignore scripts/eval_tracking.py --data /tmp/cp --reid-scale $S --key dp2face --part $((ONE ? 10 : 11)) --parts 12 --max-minutes 160 --out $O/$TAG.json
                     fi ;;
-  r0101c)           # free (2027-01-01-c, mock review 2027-01-01c): attackers trained on covered footage of other people; see scripts/analyze_0101c.py
+  r0101c|r0101d)    # free (2027-01-01-c, -d, mock review 2027-01-01c): attackers trained on covered footage of other people; see scripts/analyze_0101c.py
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
                     git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
                     L=/tmp/dl/lfw-funneled.tgz; bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh; python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
                     P=P1E; Q=P2E; (( R % 2 )) && { P=P2E; Q=P1E; }
                     mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files
-                    for f in groundtruth P1E P1E_S1 P1E_S2 P1E_S3 P1E_S4 P2E P2E_S1 P2E_S2 P2E_S3 P2E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -sS -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                    W=$(( R * 300 )); [[ "$S" == "0.3" ]] && W=$(( W + 150 )); sleep $W       # the host limits requests (run -c failed on that): one job after the other, exponential back-off
+                    for f in groundtruth P1E P1E_S1 P1E_S2 P1E_S3 P1E_S4 P2E P2E_S1 P2E_S2 P2E_S3 P2E_S4; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 14 --retry-max-time 5400 -sS -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; sleep 5; done
                     bash scripts/fetch_third_party.sh osnet
-                    K=personbox; (( R >= 2 )) && K=personmask; (( R >= 4 )) && K=avghead_q25
+                    K="personbox personmask avghead_q25"
                     python -W ignore scripts/eval_person_reid.py --train 12 --data /tmp/cp --portal $P --gallery-portal $Q --reid-scale $S --keys $K --out $O/$TAG.json ;;
   r0101b)           # free (2027-01-01-b, mock review 2027-01-01b): restoring and fine-tuning together; the whole person covered or replaced; see scripts/analyze_0101b.py
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
