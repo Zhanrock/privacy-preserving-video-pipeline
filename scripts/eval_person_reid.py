@@ -52,6 +52,7 @@ def main() -> None:
     ap.add_argument("--reid-scale", type=float, default=1.0)
     ap.add_argument("--keys", nargs="+", required=True)
     ap.add_argument("--portal", default="P1E")
+    ap.add_argument("--train", type=int, default=0, help="also attackers that learn from covered crops of other people; epochs of fine-tuning (run 2027-01-01-c)")
     ap.add_argument("--found", action="store_true", help="also whether YuNet finds a face and YOLOX a person there (run 2027-01-01-b)")
     ap.add_argument("--gallery-portal", help="also name the tracks from the clear tracks of this portal")
     ap.add_argument("--out", type=Path, required=True)
@@ -168,6 +169,31 @@ def main() -> None:
                     for g, M in G.items():
                         h = o_person[shared][(z @ M[shared].T).argmax(1)] == person
                         r["attack"][m][g] = {"acc": float(h[use].mean()), "n": int(use.sum()), "people": len(set(person[use])), "hits": pack(h), "usable": pack(use)}
+            if args.train and key != "clear":               # attackers that learn from covered crops of other people (run 2027-01-01-c)
+                import person_trained as pt
+
+                o_crops = [xa.person_view(T.anonymize(im, b, spec), b) for im, b in o_items]
+                fp, fo = person[track], o_person[o_track]      # the person in each crop
+                Z = {m: (e(crops), e(o_crops)) for m, e in nets.items()}
+                C = {m: e([xa.person_view(im, b) for im, b in items]) for m, e in nets.items()}
+                H = {}
+                for half, test in enumerate(pt.halves(list(person) + list(o_person))):
+                    a, b2 = ~np.isin(fp, list(test)), ~np.isin(fo, list(test))
+                    y = np.concatenate([fp[a], fo[b2]])
+                    assert not set(y) & test
+                    tuned = pt.tune(tp.network("osnet_ain"), [c for c, q in zip(crops, a) if q] + [c for c, q in zip(o_crops, b2) if q], y, epochs=args.train, log=lambda s: print(s, flush=True))
+                    sets = {**{"linear_" + m: (Z[m][0], Z[m][1], C[m]) for m in nets}, "tuned_osnet_ain": (tuned(crops), tuned(o_crops), tuned([xa.person_view(im, b) for im, b in items]))}
+                    for m, (z0, z1, c0) in sets.items():
+                        w = pt.whitener(np.concatenate([z0[a], z1[b2]]), y)
+                        probe = pt.track_means(w(z0), track)
+                        mine = np.isin(person, list(test))
+                        for g, G in (("matched", probe), ("clear", pt.track_means(w(c0), track))):
+                            for far in (False, True):
+                                h, ok = rank1(probe, G, person, session, camera, far)
+                                S = H.setdefault((m, g + ("_far" if far else "")), [np.zeros(len(person), bool), np.zeros(len(person), bool)])
+                                S[0][mine], S[1][mine] = h[mine], ok[mine]
+                for (m, g), (h, ok) in H.items():
+                    r["attack"].setdefault(m, {})[g] = {"acc": float(h[ok].mean()), "n": int(ok.sum()), "hits": pack(h), "usable": pack(ok)}
             res["video"].append(r)
             args.out.write_text(json.dumps(res))
             print("video", key, {m: {g: round(x["acc"], 3) for g, x in v.items()} for m, v in r["attack"].items()}, f"[{time.time() - t0:.0f}s]", flush=True)

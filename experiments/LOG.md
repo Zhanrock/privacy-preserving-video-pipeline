@@ -1042,3 +1042,13 @@ Portal 2: 988 probes wanted, 893 with the annotated face found by YuNet on the c
 - The person detector missed the person in at most 0.1 % of the frames. YOLOX still finds a person under 78 to 95 % of the silhouettes and under none of the boxes; YuNet finds no face (at most 0.2 %).
 - **The body of DeepPrivacy2: not run.** The authors' address for the weights answers 410 (gone).
 - Against the expectations: (1) gain, and more than 5 points; (2) as expected; (3) as expected; (4) was open.
+
+## Corrections after mock review 2027-01-01c
+- Wide view on unmasked P1E frames (30-c): ArcFace on three face widths names 89.2 / 87.3 % (80 / 29 px); the 45 / 34 % in the paper were the ImageNet network alone.
+- Epochs in 2027-01-01-b: average head at 29 px stopped after 12 and 13 of 15 epochs (two folds), 4 blocks with padding 15 at 96 px after 12 and 14.
+- Silhouette with a covered gallery and other cameras only: 27.0 / 27.7 % at portal 1, 29.9 / 26.7 % at portal 2 (57.0 / 49.7 and 41.5 / 38.9 % with all cameras). A month apart, probes of portal 1: 16.7 / 15.0 %.
+
+## 2027-01-01-c — free: attackers trained on covered footage of other people (mock review 2027-01-01c)
+The black box over the whole person was tested with frozen networks only, which is the kind of audit our own paper warns against. Now an attacker learns from the covered crops of half of the people, at both portals, and is tested on the other half: features whitened with the scatter of the training people (three networks), and OSNet-AIN fine-tuned in all layers (12 epochs). Same for the silhouette and the average head.
+- Two primaries in the header of `scripts/analyze_0101c.py`, fixed with this entry, before the run.
+- Expected beforehand: (1) the box still hides, perhaps with a few points more, since its size and the background remain; (2) open. There are only 12 to 15 training people, so a gain would be a lower bound and no gain would say little.
