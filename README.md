@@ -36,6 +36,7 @@ python -m pytest -q tests/unit
 | restoring attacker | 29-d, 29-e, 29-f, 30-a | the scripts of the same id |
 | average head, margins, what surrounds the mask | 30-b, 30-c | the scripts of the same id |
 | surveillance video | 17-c, 20-b, 24-a, 30-c, 30-d, 30-e, 30-h | the scripts of the same id |
+| second portal, fine-tuned attacker on DeepPrivacy2 | 2027-01-01-a | `analyze_0101a.py` |
 | tracking and counting | 30-i | `analyze_30i.py` |
 | person re-identification, published restorer, DeepPrivacy2 | 31-a to 31-g | `analyze_31a.py`, `analyze_31c.py`, `analyze_31e.py`, `analyze_31f.py` |
 

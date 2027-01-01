@@ -271,6 +271,32 @@ case $M in
                       [ -s $Y ] || curl -fL --retry 5 --retry-delay 10 -o $Y https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx
                       python -W ignore scripts/eval_tracking.py --data /tmp/cp --reid-scale $S --key dp2face --part $((ONE ? 10 : 11)) --parts 12 --max-minutes 160 --out $O/$TAG.json
                     fi ;;
+  r0101a)           # free (2027-01-01-a, mock review 2027-01-01a): ChokePoint's second portal, a month after the first; the fine-tuned attacker on DeepPrivacy2; see scripts/analyze_0101a.py
+                    unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
+                    git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true
+                    L=/tmp/dl/lfw-funneled.tgz; ONE=0; [[ "$S" == "1" || "$S" == "1.0" ]] && ONE=1
+                    bash scripts/fetch_heldout.sh; bash scripts/fetch_scaled.sh; python scripts/make_average_face.py --lfw $L --out /tmp/average_face.png
+                    if (( R <= 4 )); then
+                      mkdir -p /tmp/cp; Z=https://zenodo.org/records/815657/files; Q="P2E Still groundtruth P2E_S1 P2E_S2 P2E_S3 P2E_S4"; (( R == 0 )) && Q="$Q P1E P1E_S1 P1E_S2 P1E_S3 P1E_S4"
+                      for f in $Q; do [ -s /tmp/cp/$f.tar.xz ] || curl -fL --retry 8 --retry-delay 30 -sS -o /tmp/cp/$f.tar.xz "$Z/$f.tar.xz?download=1"; done
+                    fi
+                    case $R in
+                      0) bash scripts/fetch_third_party.sh osnet
+                         python scripts/eval_person_reid.py --data /tmp/cp --portal P2E --gallery-portal P1E --reid-scale $S --keys clear avghead_q25 blackbox_q25 gaussian_r70_p15 bgonly_q60 --out $O/$TAG.json ;;
+                      1) python scripts/eval_fullframe.py --data /tmp/cp --portal P2E --lfw $L --reid-scale $S --detectors --keys avghead_q25 blackbox_q25 gaussian_r70_p15 clear --restore avghead_q25 gaussian_r70_p15 --max-minutes 300 --out $O/$TAG.json ;;
+                      2) if (( ONE )); then K="pixelate_r7_p8 gaussian_r95_p15"; else K="gaussian_r110_p8 pixelate_r5_p8"; fi
+                         python scripts/eval_fullframe.py --data /tmp/cp --portal P2E --lfw $L --reid-scale $S --detectors --keys $K --restore $K --max-minutes 300 --out $O/$TAG.json ;;
+                      3|4) Y=models/object_detection_yolox_2022nov.onnx; mkdir -p models
+                         [ -s $Y ] || curl -fL --retry 5 --retry-delay 10 -o $Y https://github.com/opencv/opencv_zoo/raw/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx
+                         K=clear; (( R == 4 )) && K=avghead_q25
+                         python scripts/eval_tracking.py --data /tmp/cp --portal P2E --reid-scale $S --key $K --max-minutes 300 --out $O/$TAG.json ;;
+                      *) python -c "import onnx" 2>/dev/null || pip install -q "onnx==1.24.0"
+                         python -c "import onnx2torch" 2>/dev/null || pip install -q --no-deps "onnx2torch==1.5.15"
+                         python -c "import resize_right, easydict, tqdm" 2>/dev/null || pip install -q --no-deps resize-right easydict tqdm
+                         python -c "import pkg_resources, torch.utils.cpp_extension" 2>/dev/null || pip install -q "setuptools<80"
+                         bash scripts/fetch_third_party.sh dp2
+                         python -W ignore scripts/eval_finetuned_arcface.py --settings dp2face_q25@box dp2face@box --lfw $L --reid-scale $S --part $((R - 5)) --max-minutes 320 --out $O/$TAG.json ;;
+                    esac ;;
   r31f|r31g)          # free (2026-12-31-f): the face attacks on DeepPrivacy2 whose worker processes hung in 31-d and 31-e; the faces are made by four separate programs
                     unset ANTHROPIC_API_KEY; git config --local --unset-all http.https://github.com/.extraheader || true
                     git config --local --get-regexp '^includeif' | awk '{print $1}' | xargs -r -n1 git config --local --unset-all || true

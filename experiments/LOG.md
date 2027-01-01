@@ -1010,3 +1010,18 @@ Same settings and rules as 31-f (repeats 0 and 1). The job limit on this branch 
 - **Primary 4 of 31-a at 96 px:** DeepPrivacy2 on the face box: YuNet 99.7 %, strongest face attack 31.9 % (linear head after restoration; 30.7 % unrestored; plain 5.3 %) -> **"not useful"**, as at 29 px (23.0 %). Expected useful at 96 px: wrong.
 - **Primary of 31-e:** with a margin of 25 %: U 0.913 / 0.796, strongest face attack 1.9 / 1.6 % (96 / 29 px) -> **"useful under the cap with a margin"** at both sizes, as expected. Other detectors: RetinaFace 73.8 / 64.8 %, Haar 37.4 / 8.2 %, so the claim holds for YuNet and RetinaFace and not for Haar cascades.
 - All jobs complete. This closes the 31-a series.
+
+## 2027-01-01-a — free: the second ChokePoint portal, and the fine-tuned attacker on DeepPrivacy2 (mock review 2027-01-01a)
+All video results so far come from 25 people at one portal (P1E). P2E has other cameras, light and background, 29 people, and was recorded a month later; most people are in both. This is a replication with the same scripts, settings and bars, plus one new question: does a person re-identification network still name people from footage that is a month old? Nothing from portal 2 has been looked at before (the probe of 17-a only listed file names).
+- Six primaries in the header of `scripts/analyze_0101a.py`, fixed with this entry, before the run. The two small-face settings of primary 4 were chosen on P1E.
+- Expected beforehand (written now so it cannot be fitted later): (1) does not hide; (2) open: clothes will have changed, so well below the same-day rate; (3) useful; (4) open at the cap for the 110 % blur, 5 blocks more likely to stay; (5) keeps working; (6) stays under the cap with the margin, far over it without.
+
+## 2027-01-01 — results of 2027-01-01-a (`scripts/analyze_0101a.py`)
+Portal 2: 988 probes wanted, 893 with the annotated face found by YuNet on the clear frame (95 lost; none at portal 1), 29 people, 311 tracks, 55 px median face (80 at portal 1).
+- **Primary 1:** OSNet-AIN under the average head, same day 81.0 / 81.0 % -> **"does not hide the person there either"**. Black 55.9 / 56.6, 70 % blur 92.9 / 87.5, head and body black 8.4 / 8.4 (68.8 / 67.5 matched), unmasked 97.1 / 97.1. As expected.
+- **Primary 2 (a month apart, 25 people):** unmasked 32.5 / 36.1 % -> **"ceiling too low, no claim"**. Average head 18.2 / 16.4, black 7.7 / 11.3 %, chance 4 %. The network follows clothes: without a mask it already loses two thirds of the tracks.
+- **Primary 3:** average head, YuNet 100 / 100 %, face attack 0.2 / 1.4 % -> **"useful under the cap on the second portal"**. Wide view at most 8.7 / 10.4 % of frames, 11.9 / 12.2 % of tracks.
+- **Primary 4 (29 px):** 110 % blur U 0.423, 3.4 %; 5 blocks U 0.722, 1.8 % -> **"they do not" carry over**: the blur keeps too few faces. 5 blocks alone pass for YuNet and fail for RetinaFace (0.7 %) and Haar (3.6 %).
+- **Primary 5:** 55 px both detectors **"face tracking keeps working"**; 29 px RetinaFace yes, **YuNet "it does not"**: count error 0.453 against 0.248 on clear video, with coverage 1.00 against 0.996. 481 tracks against 414 on clear video and 332 annotated. Expected "keeps working": wrong at 29 px for YuNet.
+- **Primary 6:** ArcFace fine-tuned on DeepPrivacy2 with the margin 2.7 / 2.7 % -> **"stays under the cap"** (96 px: the time limit cut the training epochs). Without the margin 50.8 / 35.4 %, more than any earlier attack on it (31.9 / 23.0 %).
+- 70 % blur on portal 2: 22.2 / 16.4 % of frames, 34.2 / 26.6 % of tracks (56.4 / 44.9 and 80.7 / 66.0 at portal 1).
