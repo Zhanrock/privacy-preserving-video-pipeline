@@ -38,13 +38,18 @@ from eval_scaled import pack  # noqa: E402
 WINDOW = 400
 
 
+def canon(s):
+    """Portal 2 has annotation files such as P2E_S2_C2.1.xml: the part after the dot is not part of the sequence name (run 2027-01-01-a)."""
+    return s.split(".")[0]
+
+
 def wanted(crops: Path):
     """{(sequence, frame number): [(person)]} for the frames eval_chokepoint.py uses."""
     tracks = defaultdict(list)
     with tarfile.open(crops) as t:
         for m in t:
             p = PurePosixPath(m.name)
-            if m.isfile() and p.suffix == ".pgm" and len(p.parts) >= 3:
+            if m.isfile() and p.suffix == ".pgm" and len(p.parts) >= 3 and "_S5" not in p.parts[-3]:      # S5: the two extra crowded recordings
                 tracks[p.parts[-3], p.parts[-2]].append(p.name)
     out = defaultdict(list)
     for (seq, person), names in tracks.items():
@@ -59,6 +64,7 @@ def eyes(groundtruth: Path, sequences):
     with tarfile.open(groundtruth) as t:
         for m in t:
             s = PurePosixPath(m.name).stem
+            s = s if s in sequences else canon(s)
             if m.isfile() and s in sequences:
                 for fr in ET.fromstring(t.extractfile(m).read()).iter("frame"):
                     for p in fr.iter("person"):
@@ -77,6 +83,7 @@ def frames(archives, want):
                 if not m.isfile() or ".tar" not in m.name:
                     continue
                 seq = PurePosixPath(m.name).name.split(".tar")[0]
+                seq = seq if any(s == seq for s, _ in want) else canon(seq)
                 with tarfile.open(fileobj=io.BytesIO(t.extractfile(m).read())) as u:
                     for q in u:
                         p = PurePosixPath(q.name)
@@ -146,6 +153,7 @@ def main() -> None:
     ap.add_argument("--detectors", action="store_true", help="also re-detection by RetinaFace and Haar, and the attacks in a gallery of the portal people alone (2026-12-30-f)")
     ap.add_argument("--face-only", action="store_true", help="aligned ArcFace only, no wide views")
     ap.add_argument("--finetune-keys", nargs="*", default=[], help="settings that also face ArcFace fine-tuned on all LFW people at the probes' size, as eval_finetuned_arcface.py (2026-12-30-f)")
+    ap.add_argument("--portal", default="P1E")
     ap.add_argument("--part", type=int, default=0)
     ap.add_argument("--parts", type=int, default=1)
     ap.add_argument("--restore", nargs="*", default=[])
@@ -172,13 +180,13 @@ def main() -> None:
             return xa.anonymize(frame, box, spec) if isinstance(spec, xa.ExtraSpec) else super().anonymize(frame, box, spec)
 
     T = Tools()
-    want = wanted(args.data / "P1E.tar.xz")
+    want = wanted(args.data / f"{args.portal}.tar.xz")
     E = eyes(args.data / "groundtruth.tar.xz", {s for s, _ in want})
-    F = frames(sorted(args.data.glob("P1E_S*.tar.xz")), want)
+    F = frames(sorted(args.data.glob(f"{args.portal}_S*.tar.xz")), want)
     n_want = sum(map(len, want.values()))
     print(f"{n_want} probes wanted, {len(F)} of {len(want)} frames read, {len(E)} annotated eyes [{time.time() - t0:.0f}s]", flush=True)
     got = [(s, f, p, *window(F[s, f], E[s, f, p])) for (s, f), ps in sorted(want.items()) for p in ps if (s, f) in F and (s, f, p) in E]
-    assert got, "no probe found"
+    assert len(got) >= 0.9 * n_want, f"only {len(got)} of {n_want} probes found"
     widths = [d[0][2] for *_, w, _ in got for d in [T._detect(w)] if d]
     native = float(np.median(widths))
     factor = 1.0 if args.reid_scale == 1.0 else TARGET_SMALL / native
@@ -238,7 +246,7 @@ def main() -> None:
     cut = lambda x, s: T._align(x[0], x[2]) if s is None else xa.view(x[0], x[1], V, s)      # noqa: E731
     clear = {m: (e([cut(x, s) for x in sf]), e([cut(x, s) for x in full]).reshape(2, n, -1)) for m, (e, s) in nets.items()}
     print(f"{n} LFW people [{time.time() - t0:.0f}s]", flush=True)
-    res = {"method": "fullframe", "reid_scale": args.reid_scale, "n_probes": len(items), "n_tracks": len(ids), "n_people": len(people), "n_lost": lost,
+    res = {"method": "fullframe", "portal_name": args.portal, "reid_scale": args.reid_scale, "n_probes": len(items), "n_tracks": len(ids), "n_people": len(people), "n_lost": lost,
            "n_wanted": n_want, "sessions": sorted({s for s, *_ in got}), "native_face_px": native, "median_face_px": px, "n_distractors": n,
            "sweep": "grid" if args.grid else "candidates" if args.runs else "", "probe_person": who.tolist(), "probe_track": track.tolist(), "complete": False, "results": []}
     args.out.parent.mkdir(parents=True, exist_ok=True)

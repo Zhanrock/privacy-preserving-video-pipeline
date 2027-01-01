@@ -51,6 +51,8 @@ def main() -> None:
     ap.add_argument("--lfw", type=Path)
     ap.add_argument("--reid-scale", type=float, default=1.0)
     ap.add_argument("--keys", nargs="+", required=True)
+    ap.add_argument("--portal", default="P1E")
+    ap.add_argument("--gallery-portal", help="also name the tracks from the clear tracks of this portal")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     t0 = time.time()
@@ -83,42 +85,52 @@ def main() -> None:
         import eval_fullframe as ff
         from eval_chokepoint import TARGET_SMALL
 
-        want = ff.wanted(args.data / "P1E.tar.xz")
-        E = ff.eyes(args.data / "groundtruth.tar.xz", {s for s, _ in want})
-        F = ff.frames(sorted(args.data.glob("P1E_S*.tar.xz")), want)
-        rows, lost = [], 0
-        for (s, f), ps in sorted(want.items()):
-            for p in ps:
-                if (s, f) not in F or (s, f, p) not in E:
-                    continue
-                w, c = ff.window(F[s, f], E[s, f, p])
-                d = T._detect(w)
-                if d is None or not (d[0][0] <= c[0] <= d[0][0] + d[0][2] and d[0][1] <= c[1] <= d[0][1] + d[0][3]):
-                    lost += 1
-                    continue
-                dx, dy = E[s, f, p][0] - c[0], E[s, f, p][1] - c[1]
-                rows.append((s, f, p, (int(round(d[0][0] + dx)), int(round(d[0][1] + dy)), d[0][2], d[0][3])))
-        assert rows, "no probe found"
-        factor = 1.0 if args.reid_scale == 1.0 else TARGET_SMALL / float(np.median([r[3][2] for r in rows]))
-        items = []
-        for s, f, p, b in rows:
-            im = F[s, f] if factor == 1.0 else cv2.resize(F[s, f], None, fx=factor, fy=factor, interpolation=cv2.INTER_AREA)
-            items.append((im, tuple(int(round(v * factor)) for v in b)))
-        ids = {}
-        track = np.array([ids.setdefault((s, p), len(ids)) for s, _, p, _ in rows])
-        person = np.array([p for _, p in ids])
-        session, camera = (np.array([s.split("_")[k] for s, _ in ids]) for k in (1, 2))
-        res["video_info"] = {"probes": len(rows), "lost": lost, "tracks": len(ids), "people": len(set(person)), "person": [str(p) for p in person],
-                             "session": session.tolist(), "camera": camera.tolist(), "median_face_px": float(np.median([b[2] for _, b in items]))}
-        print({k: v for k, v in res["video_info"].items() if not isinstance(v, list)}, f"[{time.time() - t0:.0f}s]", flush=True)
+        def load(portal):
+            """Probes of one portal: items (frame, box), the track of each, and per track person, session, camera."""
+            want = ff.wanted(args.data / f"{portal}.tar.xz")
+            E = ff.eyes(args.data / "groundtruth.tar.xz", {s for s, _ in want})
+            F = ff.frames(sorted(args.data.glob(f"{portal}_S*.tar.xz")), want)
+            n_want, rows, lost, missing = sum(map(len, want.values())), [], 0, 0
+            for (s, f), ps in sorted(want.items()):
+                for p in ps:
+                    if (s, f) not in F or (s, f, p) not in E:
+                        missing += 1
+                        continue
+                    w, c = ff.window(F[s, f], E[s, f, p])
+                    d = T._detect(w)
+                    if d is None or not (d[0][0] <= c[0] <= d[0][0] + d[0][2] and d[0][1] <= c[1] <= d[0][1] + d[0][3]):
+                        lost += 1
+                        continue
+                    dx, dy = E[s, f, p][0] - c[0], E[s, f, p][1] - c[1]
+                    rows.append((s, f, p, (int(round(d[0][0] + dx)), int(round(d[0][1] + dy)), d[0][2], d[0][3])))
+            assert rows and missing <= 0.1 * n_want, f"{missing} of {n_want} probes not found"
+            factor = 1.0 if args.reid_scale == 1.0 else TARGET_SMALL / float(np.median([r[3][2] for r in rows]))
+            items = []
+            for s, f, p, b in rows:
+                im = F[s, f] if factor == 1.0 else cv2.resize(F[s, f], None, fx=factor, fy=factor, interpolation=cv2.INTER_AREA)
+                items.append((im, tuple(int(round(v * factor)) for v in b)))
+            ids = {}
+            track = np.array([ids.setdefault((s, p), len(ids)) for s, _, p, _ in rows])
+            person = np.array([p for _, p in ids])
+            session, camera = (np.array([s.split("_")[k] for s, _ in ids]) for k in (1, 2))
+            info = {"portal": portal, "wanted": n_want, "missing": missing, "probes": len(rows), "lost": lost, "tracks": len(ids), "people": len(set(person)), "person": [str(p) for p in person],
+                    "session": session.tolist(), "camera": camera.tolist(), "median_face_px": float(np.median([b[2] for _, b in items]))}
+            print({k: v for k, v in info.items() if not isinstance(v, list)}, f"[{time.time() - t0:.0f}s]", flush=True)
+            return items, track, person, session, camera, info
 
-        def tracks(e, ims):
+        items, track, person, session, camera, res["video_info"] = load(args.portal)
+
+        def tracks(e, ims, track=track):
             z = e(ims)
-            M = np.zeros((len(ids), z.shape[1]))
+            M = np.zeros((track.max() + 1, z.shape[1]))
             np.add.at(M, track, z)
             return M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-10)
 
         clear = {m: tracks(e, [xa.person_view(im, b) for im, b in items]) for m, e in nets.items()}
+        other = None
+        if args.gallery_portal:                     # the same people at the other portal, recorded a month apart (run 2027-01-01-a)
+            o_items, o_track, o_person, *_, res["gallery_info"] = load(args.gallery_portal)
+            other = {m: tracks(e, [xa.person_view(im, b) for im, b in o_items], o_track) for m, e in nets.items()}
         for key in args.keys:
             spec = parse_key(key)
             crops = [xa.person_view(T.anonymize(im, b, spec), b) for im, b in items]
@@ -130,6 +142,15 @@ def main() -> None:
                     for far in (False, True):
                         h, ok = rank1(z, G, person, session, camera, far)
                         r["attack"][m][g + ("_far" if far else "")] = {"acc": float(h[ok].mean()), "n": int(ok.sum()), "hits": pack(h), "usable": pack(ok)}
+                if other:
+                    G = {"other_clear": other[m]}
+                    if key != "clear":
+                        G["other_matched"] = tracks(e, [xa.person_view(T.anonymize(im, b, spec), b) for im, b in o_items], o_track)
+                    shared = np.isin(o_person, person)            # gallery: the people seen at both portals
+                    use = np.isin(person, o_person)
+                    for g, M in G.items():
+                        h = o_person[shared][(z @ M[shared].T).argmax(1)] == person
+                        r["attack"][m][g] = {"acc": float(h[use].mean()), "n": int(use.sum()), "people": len(set(person[use])), "hits": pack(h), "usable": pack(use)}
             res["video"].append(r)
             args.out.write_text(json.dumps(res))
             print("video", key, {m: {g: round(x["acc"], 3) for g, x in v.items()} for m, v in r["attack"].items()}, f"[{time.time() - t0:.0f}s]", flush=True)

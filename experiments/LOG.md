@@ -1010,3 +1010,8 @@ Same settings and rules as 31-f (repeats 0 and 1). The job limit on this branch 
 - **Primary 4 of 31-a at 96 px:** DeepPrivacy2 on the face box: YuNet 99.7 %, strongest face attack 31.9 % (linear head after restoration; 30.7 % unrestored; plain 5.3 %) -> **"not useful"**, as at 29 px (23.0 %). Expected useful at 96 px: wrong.
 - **Primary of 31-e:** with a margin of 25 %: U 0.913 / 0.796, strongest face attack 1.9 / 1.6 % (96 / 29 px) -> **"useful under the cap with a margin"** at both sizes, as expected. Other detectors: RetinaFace 73.8 / 64.8 %, Haar 37.4 / 8.2 %, so the claim holds for YuNet and RetinaFace and not for Haar cascades.
 - All jobs complete. This closes the 31-a series.
+
+## 2027-01-01-a — free: the second ChokePoint portal, and the fine-tuned attacker on DeepPrivacy2 (mock review 2027-01-01a)
+All video results so far come from 25 people at one portal (P1E). P2E has other cameras, light and background, 29 people, and was recorded a month later; most people are in both. This is a replication with the same scripts, settings and bars, plus one new question: does a person re-identification network still name people from footage that is a month old? Nothing from portal 2 has been looked at before (the probe of 17-a only listed file names).
+- Six primaries in the header of `scripts/analyze_0101a.py`, fixed with this entry, before the run. The two small-face settings of primary 4 were chosen on P1E.
+- Expected beforehand (written now so it cannot be fitted later): (1) does not hide; (2) open: clothes will have changed, so well below the same-day rate; (3) useful; (4) open at the cap for the 110 % blur, 5 blocks more likely to stay; (5) keeps working; (6) stays under the cap with the margin, far over it without.
