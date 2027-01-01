@@ -378,6 +378,8 @@ def main() -> None:
         for g in (0, 1):
             more[g, test] = hits(head(anon[1 - g][test], clear[g][test], anon[g][test]), people[test], people[test])
     print(f"head_more {more.mean():.3f}", flush=True)
+    args.out.parent.mkdir(parents=True, exist_ok=True)      # kept if the time limit cuts the training; "partial", so no analysis reads it as a result of the restorer
+    args.out.write_text(json.dumps({"method": "restorer_partial", "job": args.settings[args.part], "reid_scale": args.reid_scale, "n_people": n, "folds": folds.tolist(), "utility": float(np.mean(F)), "unrestored": base}, default=str))
     say = lambda s: print(s, flush=True)                 # noqa: E731
     left = args.max_minutes * 60 - (time.time() - t0)
     if not opt["fold"]:
