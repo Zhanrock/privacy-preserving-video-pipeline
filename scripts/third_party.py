@@ -92,8 +92,7 @@ def _module(name, path):
 
 
 @functools.lru_cache(maxsize=None)
-def person(name="osnet_ain"):
-    import torch
+def network(name="osnet_ain"):
 
     m = _module("tp_" + name, ROOT / "osnet" / "torchreid" / "models" / f"{name}.py")
     sd = load(name + ".pth")
@@ -102,7 +101,14 @@ def person(name="osnet_ain"):
     net = getattr(m, name + "_x1_0")(num_classes=1, pretrained=False)
     r = net.load_state_dict(sd, strict=False)
     assert not r.unexpected_keys and all(k.startswith("classifier.") for k in r.missing_keys), r
-    net.eval()
+    return net.eval()
+
+
+@functools.lru_cache(maxsize=None)
+def person(name="osnet_ain"):
+    import torch
+
+    net = network(name)
     mean, std = np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224, 0.225], np.float32)
 
     def f(ims, batch=32):

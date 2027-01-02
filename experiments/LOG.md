@@ -1042,3 +1042,25 @@ Portal 2: 988 probes wanted, 893 with the annotated face found by YuNet on the c
 - The person detector missed the person in at most 0.1 % of the frames. YOLOX still finds a person under 78 to 95 % of the silhouettes and under none of the boxes; YuNet finds no face (at most 0.2 %).
 - **The body of DeepPrivacy2: not run.** The authors' address for the weights answers 410 (gone).
 - Against the expectations: (1) gain, and more than 5 points; (2) as expected; (3) as expected; (4) was open.
+
+## Corrections after mock review 2027-01-01c
+- Wide view on unmasked P1E frames (30-c): ArcFace on three face widths names 89.2 / 87.3 % (80 / 29 px); the 45 / 34 % in the paper were the ImageNet network alone.
+- Epochs in 2027-01-01-b: average head at 29 px stopped after 12 and 13 of 15 epochs (two folds), 4 blocks with padding 15 at 96 px after 12 and 14.
+- Silhouette with a covered gallery and other cameras only: 27.0 / 27.7 % at portal 1, 29.9 / 26.7 % at portal 2 (57.0 / 49.7 and 41.5 / 38.9 % with all cameras). A month apart, probes of portal 1: 16.7 / 15.0 %.
+
+## 2027-01-01-c — free: attackers trained on covered footage of other people (mock review 2027-01-01c)
+The black box over the whole person was tested with frozen networks only, which is the kind of audit our own paper warns against. Now an attacker learns from the covered crops of half of the people, at both portals, and is tested on the other half: features whitened with the scatter of the training people (three networks), and OSNet-AIN fine-tuned in all layers (12 epochs). Same for the silhouette and the average head.
+- Two primaries in the header of `scripts/analyze_0101c.py`, fixed with this entry, before the run.
+- Expected beforehand: (1) the box still hides, perhaps with a few points more, since its size and the background remain; (2) open. There are only 12 to 15 training people, so a gain would be a lower bound and no gain would say little.
+
+## 2027-01-01-d — free: 2027-01-01-c again
+Every job of 2027-01-01-c stopped at the download of ChokePoint (Zenodo answered 500 and 429), before any measurement, so nothing has been seen. Same settings, rules and expectations. Now four jobs instead of twelve, each with the three covers, and started one after the other so that we do not overload the host.
+
+## 2027-01-02 — results of 2027-01-01-d (`scripts/analyze_0101c.py`)
+Four cells: portals 1 and 2, native and small size. Gallery covered the same way, same day, all cameras. All trainings ran their 12 epochs.
+- **Primary 1:** box, best of all attackers 9.3 / 5.5 (small) and 11.0 / 4.8 % (native), worst 11.0 % (interval 4.7 to 19.0) -> **"the box hides the person from a trained attacker too"**. Best frozen network 3.9 to 7.7 %, chance 3 to 4 %.
+- **Primary 2:** silhouette, best trained 76.7 / 61.4 and 79.3 / 60.8 % against best frozen 49.7 / 38.9 and 57.0 / 41.5 %, mean gain +22.8 points -> **"training makes the silhouette worse"**. Best is the fine-tuned OSNet-AIN each time. Other cameras only: 58.0 / 55.0 and 57.3 / 58.8 % against 27 to 30 %.
+- Clear gallery, best trained: silhouette at most 7.0 %, box at most 8.7 %. Average head: 99.0 / 93.2 and 99.7 / 94.5 %; covered gallery 100 / 97.7 and 100 / 97.4 %.
+- The fine-tuned network fits only 8 to 11 % of its own boxed training crops and 82 to 90 % of the silhouettes, so there is little in a box to learn from, at least with 12 to 15 people.
+- Against the expectations: (1) as expected; (2) was open.
+- Rounding corrected in the paper: silhouette at portal 2, native size, frozen 41.48 %, printed as 42, now 41.
