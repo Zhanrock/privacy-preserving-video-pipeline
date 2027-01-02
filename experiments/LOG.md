@@ -1055,3 +1055,12 @@ The black box over the whole person was tested with frozen networks only, which 
 
 ## 2027-01-01-d — free: 2027-01-01-c again
 Every job of 2027-01-01-c stopped at the download of ChokePoint (Zenodo answered 500 and 429), before any measurement, so nothing has been seen. Same settings, rules and expectations. Now four jobs instead of twelve, each with the three covers, and started one after the other so that we do not overload the host.
+
+## 2027-01-02 — results of 2027-01-01-d (`scripts/analyze_0101c.py`)
+Four cells: portals 1 and 2, native and small size. Gallery covered the same way, same day, all cameras. All trainings ran their 12 epochs.
+- **Primary 1:** box, best of all attackers 9.3 / 5.5 (small) and 11.0 / 4.8 % (native), worst 11.0 % (interval 4.7 to 19.0) -> **"the box hides the person from a trained attacker too"**. Best frozen network 3.9 to 7.7 %, chance 3 to 4 %.
+- **Primary 2:** silhouette, best trained 76.7 / 61.4 and 79.3 / 60.8 % against best frozen 49.7 / 38.9 and 57.0 / 41.5 %, mean gain +22.8 points -> **"training makes the silhouette worse"**. Best is the fine-tuned OSNet-AIN each time. Other cameras only: 58.0 / 55.0 and 57.3 / 58.8 % against 27 to 30 %.
+- Clear gallery, best trained: silhouette at most 7.0 %, box at most 8.7 %. Average head: 99.0 / 93.2 and 99.7 / 94.5 %; covered gallery 100 / 97.7 and 100 / 97.4 %.
+- The fine-tuned network fits only 8 to 11 % of its own boxed training crops and 82 to 90 % of the silhouettes, so there is little in a box to learn from, at least with 12 to 15 people.
+- Against the expectations: (1) as expected; (2) was open.
+- Rounding corrected in the paper: silhouette at portal 2, native size, frozen 41.48 %, printed as 42, now 41.
